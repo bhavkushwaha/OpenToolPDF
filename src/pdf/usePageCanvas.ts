@@ -35,7 +35,7 @@ export function usePageCanvas<T extends HTMLElement>(
         if (!c) return;
         c.width = Math.floor(vp.width);
         c.height = Math.floor(vp.height);
-        const t = p.render({ canvas: c, viewport: vp });
+        const t = p.render({ canvas: c, viewport: vp, annotationMode: 3 });
         task = t;
         try {
           await t.promise;

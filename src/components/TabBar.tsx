@@ -5,6 +5,7 @@ export interface TabInfo {
   id: string;
   name: string;
   loading: boolean;
+  modified: boolean;
 }
 
 interface Props {
@@ -41,6 +42,7 @@ export function TabBar({ tabs, activeId, onSelect, onClose, onOpen }: Props) {
           >
             {t.loading ? <LoaderCircle size={14} className="spin" /> : <FileText size={14} />}
             <span className="tab-name">{t.name.replace(/\.pdf$/i, '')}</span>
+            {t.modified && <span className="tab-dot" title="Unsaved changes" />}
             <button
               className="tab-close"
               aria-label={`Close ${t.name}`}

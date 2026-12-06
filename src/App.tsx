@@ -11,6 +11,7 @@ import { UpdateBanner, useUpdates } from './components/UpdateBanner';
 import { Sidebar } from './components/Sidebar';
 import { DocumentView, type TabReport } from './components/DocumentView';
 import { TabBar } from './components/TabBar';
+import { AnnotateBar } from './components/AnnotateBar';
 import { EmptyState, PasswordDialog, SearchBar, ShortcutsDialog, Toast } from './components/Panels';
 
 type Theme = 'light' | 'dark';
@@ -43,6 +44,8 @@ export default function App() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [states, setStates] = useState<Record<string, ViewerState>>({});
   const handles = useRef<Record<string, { api: ViewerApi; container: HTMLDivElement | null }>>({});
+  const statesRef = useRef(states);
+  statesRef.current = states;
 
   const state = (activeId && states[activeId]) || emptyViewerState;
   const api = (activeId && handles.current[activeId]?.api) || noApi;
@@ -60,6 +63,7 @@ export default function App() {
   const [recent, setRecent] = useState<RecentFile[]>(recentFiles);
   const [properties, setProperties] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  const [annotating, setAnnotating] = useState(false);
   const activeFile = tabs.find((t) => t.id === activeId)?.file;
 
   useEffect(() => {
@@ -107,7 +111,8 @@ export default function App() {
     [openFile],
   );
 
-  const closeTab = useCallback((id: string) => {
+  const closeTab = useCallback((id: string, force = false) => {
+    if (!force && statesRef.current[id]?.modified && !confirm('This document has unsaved annotations. Close it anyway?')) return;
     setTabs((list) => {
       const i = list.findIndex((t) => t.id === id);
       if (i < 0) return list;
@@ -129,7 +134,7 @@ export default function App() {
   const onFail = useCallback(
     (id: string, error: string | null) => {
       const file = tabsRef.current.find((t) => t.id === id)?.file;
-      closeTab(id);
+      closeTab(id, true);
       if (error) {
         setNotice(error);
         if (file) forgetFile(docKey(file));
@@ -144,9 +149,11 @@ export default function App() {
     if (!state.doc) return;
     savedScale.current = state.scaleValue;
     setSearch(false);
+    if (annotating) api.setTool(0);
+    setAnnotating(false);
     setPresenting(true);
     document.documentElement.requestFullscreen?.().catch(() => {});
-  }, [state.doc, state.scaleValue]);
+  }, [state.doc, state.scaleValue, annotating, api]);
   const stopPresenting = useCallback(() => {
     setPresenting(false);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -164,17 +171,37 @@ export default function App() {
   }, [presenting]);
   useEffect(() => {
     if (presenting && !has) setPresenting(false);
-  }, [presenting, has]);
+    if (annotating && !has) setAnnotating(false);
+  }, [presenting, annotating, has]);
 
   const switchTab = useCallback(
     (id: string) => {
       if (id === activeId) return;
       if (search) api.closeFind();
       setSearch(false);
+      if (annotating) api.setTool(0);
+      setAnnotating(false);
       setActiveId(id);
     },
-    [activeId, search, api],
+    [activeId, search, annotating, api],
   );
+
+  const toggleAnnotate = useCallback(() => {
+    setAnnotating((on) => {
+      if (on) api.setTool(0);
+      else setSearch(false);
+      return !on;
+    });
+  }, [api]);
+
+  // Warn before closing the window with unsaved annotations.
+  const anyModified = Object.values(states).some((s) => s.modified);
+  useEffect(() => {
+    if (!anyModified) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [anyModified]);
 
   const cycleTab = useCallback(
     (dir: 1 | -1) => {
@@ -195,8 +222,12 @@ export default function App() {
   }, [openFile]);
 
   const save = useCallback(async () => {
-    const b = api.bytes();
-    if (b) await platform.saveFile(state.fileName || 'document.pdf', b);
+    try {
+      const b = await api.fileBytes();
+      if (b && (await platform.saveFile(state.fileName || 'document.pdf', b))) api.markSaved();
+    } catch (e) {
+      setNotice(`Could not save: ${(e as Error).message}`);
+    }
   }, [api, state.fileName]);
 
   // Desktop: the OS print dialog can't preview Electron windows, so show our
@@ -279,7 +310,7 @@ export default function App() {
       if (desktop && mod && e.key === 'Tab') return e.preventDefault(), cycleTab(e.shiftKey ? -1 : 1);
       if (desktop && mod && k === 'w') return e.preventDefault(), closeDoc();
       if (!has) return;
-      if (mod && k === 'f') return e.preventDefault(), setSearch(true);
+      if (mod && k === 'f') return e.preventDefault(), setAnnotating(false), api.setTool(0), setSearch(true);
       if (mod && k === 's') return e.preventDefault(), save();
       if (mod && k === 'p') return e.preventDefault(), print();
       if (mod && k === 'b') return e.preventDefault(), setSidebar((s) => !s);
@@ -288,6 +319,10 @@ export default function App() {
       if (mod && k === '0') return e.preventDefault(), api.setScale('page-width');
       if (typing || mod || e.altKey) return;
       if (e.key === '?') return setShortcuts(true);
+      if (k === 'e') return toggleAnnotate();
+      if (e.key === 'Escape' && annotating) return toggleAnnotate();
+      // While annotating, keys belong to the editor (arrows move, Delete removes).
+      if (annotating && state.hasSelection) return;
       if (k === 'r') return api.rotate(e.shiftKey ? -90 : 90);
       if (e.key === 'Home') return e.preventDefault(), api.goTo(1);
       if (e.key === 'End') return e.preventDefault(), api.goTo(state.pages);
@@ -299,7 +334,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [has, api, openPicker, save, print, state.pages, activeId, cycleTab, closeDoc, presenting, present, stopPresenting]);
+  }, [has, api, openPicker, save, print, state.pages, state.hasSelection, activeId, cycleTab, closeDoc, presenting, present, stopPresenting, annotating, toggleAnnotate]);
 
   // '?' should also work on the welcome screen.
   useEffect(() => {
@@ -310,7 +345,7 @@ export default function App() {
   }, [has]);
 
   const tabInfo = useMemo(
-    () => tabs.map((t) => ({ id: t.id, name: t.file.name, loading: !states[t.id]?.doc })),
+    () => tabs.map((t) => ({ id: t.id, name: t.file.name, loading: !states[t.id]?.doc, modified: !!states[t.id]?.modified })),
     [tabs, states],
   );
 
@@ -340,6 +375,8 @@ export default function App() {
         onPresent={present}
         recent={recent}
         onOpenRecent={openFromRecent}
+        annotating={annotating}
+        onAnnotate={toggleAnnotate}
       />
       {tabs.length > 0 && (
         <TabBar tabs={tabInfo} activeId={activeId} onSelect={switchTab} onClose={closeTab} onOpen={openPicker} />
@@ -351,6 +388,7 @@ export default function App() {
           className="stage"
           onClick={(e) => presenting && !(e.target as Element).closest('a, button') && api.next()}
         >
+          {annotating && has && <AnnotateBar key={activeId} api={api} state={state} onClose={toggleAnnotate} />}
           {search && has && (
             <SearchBar
               key={activeId}

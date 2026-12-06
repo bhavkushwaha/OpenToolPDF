@@ -22,6 +22,7 @@ import {
   Info,
   Presentation,
   Clock,
+  PenLine,
 } from 'lucide-react';
 import type { Layout, ViewerApi, ViewerState } from '../pdf/useViewer';
 import type { RecentFile } from '../lib/library';
@@ -51,6 +52,8 @@ interface Props {
   onPresent(): void;
   recent: RecentFile[];
   onOpenRecent(r: RecentFile): void;
+  annotating: boolean;
+  onAnnotate(): void;
 }
 
 const LAYOUT_NAMES: [Layout, string][] = [
@@ -168,6 +171,9 @@ export function Toolbar(p: Props) {
             <IconBtn label="Find (Ctrl+F)" onClick={p.onSearch} active={p.searchOpen}>
               <Search size={18} />
             </IconBtn>
+            <IconBtn label="Annotate (E)" onClick={p.onAnnotate} active={p.annotating}>
+              <PenLine size={18} />
+            </IconBtn>
             <IconBtn label="Rotate (R)" onClick={() => api.rotate(90)} className="hide-sm">
               <RotateCw size={18} />
             </IconBtn>
@@ -200,7 +206,10 @@ export function Toolbar(p: Props) {
               {has && (
                 <>
                   <MenuItem icon={<Download size={16} />} hint="Ctrl+S" onClick={() => (close(), p.onSave())}>
-                    Save a copy
+                    {state.modified ? 'Save a copy with changes' : 'Save a copy'}
+                  </MenuItem>
+                  <MenuItem icon={<PenLine size={16} />} hint="E" onClick={() => (close(), p.onAnnotate())} checked={p.annotating}>
+                    Annotate
                   </MenuItem>
                   <MenuItem icon={<Printer size={16} />} hint="Ctrl+P" onClick={() => (close(), p.onPrint())}>
                     Print

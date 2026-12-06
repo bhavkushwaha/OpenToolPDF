@@ -33,7 +33,8 @@ export async function printDocument(
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvas, viewport: vp, intent: 'print' }).promise;
+    // ENABLE_STORAGE prints annotations and form values added in the app.
+    await page.render({ canvas, viewport: vp, intent: 'print', annotationMode: 3 }).promise;
     const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/png'));
     const url = URL.createObjectURL(blob);
     urls.push(url);
