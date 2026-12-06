@@ -73,9 +73,10 @@ interface EmptyProps {
   onForget(key: string): void;
   onClearRecent(): void;
   onMerge(): void;
+  onPictures(): void;
 }
 
-export function EmptyState({ onOpen, onSample, recent, onOpenRecent, onForget, onClearRecent, onMerge }: EmptyProps) {
+export function EmptyState({ onOpen, onSample, recent, onOpenRecent, onForget, onClearRecent, onMerge, onPictures }: EmptyProps) {
   return (
     <div className="empty">
       <div className="empty-bg">
@@ -101,6 +102,10 @@ export function EmptyState({ onOpen, onSample, recent, onOpenRecent, onForget, o
           or press <kbd>Ctrl</kbd> + <kbd>O</kbd> ·{' '}
           <button className="link-btn" onClick={onMerge}>
             Merge PDFs
+          </button>{' '}
+          ·{' '}
+          <button className="link-btn" onClick={onPictures}>
+            Pictures to PDF
           </button>
         </p>
         {recent.length > 0 && (

@@ -21,7 +21,7 @@ import { platform, type OpenedFile } from '../platform';
 
 interface Props {
   /** Files to start from: the open document, or several files to merge. */
-  files: OpenedFile[];
+  files: (OpenedFile & { password?: string })[];
   title: string;
   applyLabel: string;
   onApply(bytes: Uint8Array): void;
@@ -33,21 +33,23 @@ const THUMB_W = 132;
 interface Source {
   name: string;
   data: Uint8Array;
+  password?: string;
   doc: PDFDocumentProxy;
   destroy(): void;
 }
 
-async function loadSource(file: OpenedFile): Promise<Source> {
+async function loadSource(file: OpenedFile & { password?: string }): Promise<Source> {
   const { pdfjs } = await loadEngine();
   const task = pdfjs.getDocument({
     data: file.data.slice(),
+    password: file.password,
     cMapUrl: assetUrl('cmaps'),
     cMapPacked: true,
     standardFontDataUrl: assetUrl('standard_fonts'),
     wasmUrl: assetUrl('wasm'),
   });
   const doc = await task.promise;
-  return { name: file.name, data: file.data, doc, destroy: () => void task.destroy() };
+  return { name: file.name, data: file.data, password: file.password, doc, destroy: () => void task.destroy() };
 }
 
 const baseName = (n: string) => n.replace(/\.pdf$/i, '');
@@ -162,7 +164,7 @@ export function Organizer({ files, title, applyLabel, onApply, onClose }: Props)
   const addBlank = async () => {
     const at = insertIndex();
     const near = items[Math.max(0, at - 1)];
-    const size = near && !near.blank ? await pageSize(sources[near.src].data, near.index) : near?.blank ?? { width: 595.28, height: 841.89 };
+    const size = near && !near.blank ? await pageSize({ data: sources[near.src].data, password: sources[near.src].password }, near.index) : near?.blank ?? { width: 595.28, height: 841.89 };
     const item: PageItem = { id: newItemId(), src: -1, index: 0, rotate: 0, blank: size };
     setItems((list) => [...list.slice(0, at), item, ...list.slice(at)]);
     setSelected(new Set([item.id]));
@@ -209,7 +211,7 @@ export function Organizer({ files, title, applyLabel, onApply, onClose }: Props)
 
   /* ----------------------------------------------------------------- output */
   const name0 = baseName(files[0]?.name ?? 'document');
-  const datas = () => sources.map((s) => s.data);
+  const datas = () => sources.map((s) => ({ data: s.data, password: s.password }));
 
   const run = useCallback(async (label: string, job: () => Promise<void>) => {
     setBusy(label);

@@ -105,6 +105,33 @@ ipcMain.handle('pick-files', async () => {
   return Promise.all(r.filePaths.map(readPdf));
 });
 
+// Pictures to turn into a PDF ("Images to PDF").
+const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'];
+ipcMain.handle('pick-images', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Choose pictures',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Pictures', extensions: IMAGE_EXTS }],
+  });
+  if (r.canceled) return [];
+  return Promise.all(
+    r.filePaths
+      .filter((f) => IMAGE_EXTS.includes(path.extname(f).slice(1).toLowerCase()))
+      .map(async (f) => ({ name: path.basename(f), data: new Uint8Array(await fs.readFile(f)) })),
+  );
+});
+
+// What a saved file may be: a PDF, or a page exported as a picture.
+const SAVE_TYPES = {
+  pdf: { name: 'PDF documents', extensions: ['pdf'] },
+  png: { name: 'PNG pictures', extensions: ['png'] },
+  jpg: { name: 'JPEG pictures', extensions: ['jpg', 'jpeg'] },
+};
+function saveType(name) {
+  const ext = path.extname(String(name)).slice(1).toLowerCase();
+  return ext === 'jpeg' ? 'jpg' : SAVE_TYPES[ext] ? ext : 'pdf';
+}
+
 // Reopen a file from the recent list. Only PDF files are read.
 ipcMain.handle('read-file', async (_e, file) => {
   if (!isPdf(file) || !path.isAbsolute(file)) throw new Error('Not a PDF file');
@@ -115,7 +142,7 @@ ipcMain.handle('save-file', async (_e, name, data) => {
   const r = await dialog.showSaveDialog(win, {
     title: 'Save a copy',
     defaultPath: name,
-    filters: [{ name: 'PDF documents', extensions: ['pdf'] }],
+    filters: [SAVE_TYPES[saveType(name)]],
   });
   if (r.canceled || !r.filePath) return false;
   await fs.writeFile(r.filePath, Buffer.from(data));
@@ -124,12 +151,13 @@ ipcMain.handle('save-file', async (_e, name, data) => {
 
 // Save several files at once (split, extract): pick a folder, never overwrite.
 ipcMain.handle('save-files', async (_e, files) => {
-  const r = await dialog.showOpenDialog(win, { title: 'Choose a folder for the PDFs', properties: ['openDirectory', 'createDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: 'Choose a folder for the files', properties: ['openDirectory', 'createDirectory'] });
   if (r.canceled || !r.filePaths[0]) return false;
   for (const f of files) {
-    const base = path.basename(String(f.name)).replace(/\.pdf$/i, '');
-    let target = path.join(r.filePaths[0], `${base}.pdf`);
-    for (let n = 2; await fs.access(target).then(() => true, () => false); n++) target = path.join(r.filePaths[0], `${base} (${n}).pdf`);
+    const ext = saveType(f.name);
+    const base = path.basename(String(f.name)).replace(/\.(pdf|png|jpe?g)$/i, '');
+    let target = path.join(r.filePaths[0], `${base}.${ext}`);
+    for (let n = 2; await fs.access(target).then(() => true, () => false); n++) target = path.join(r.filePaths[0], `${base} (${n}).${ext}`);
     await fs.writeFile(target, Buffer.from(f.data));
   }
   shell.openPath(r.filePaths[0]);

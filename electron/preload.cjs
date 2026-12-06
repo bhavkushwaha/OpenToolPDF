@@ -12,6 +12,7 @@ ipcRenderer.on('open-file', (_e, file) => {
 
 contextBridge.exposeInMainWorld('openToolDesktop', {
   pickFiles: () => ipcRenderer.invoke('pick-files'),
+  pickImages: () => ipcRenderer.invoke('pick-images'),
   readFile: (file) => ipcRenderer.invoke('read-file', file),
   saveFile: (name, data) => ipcRenderer.invoke('save-file', name, data),
   saveFiles: (files) => ipcRenderer.invoke('save-files', files),

@@ -34,6 +34,8 @@ export interface Platform {
   kind: 'web' | 'desktop' | 'mobile';
   /** Show a native "open" dialog. Returns no files if the user cancelled. */
   pickFiles(): Promise<OpenedFile[]>;
+  /** Pick pictures to turn into a PDF. */
+  pickImages(): Promise<OpenedFile[]>;
   /** Save a copy of the document. */
   saveFile(name: string, data: Uint8Array): Promise<boolean>;
   /** Save several files at once. Resolves false if the user cancelled. */
@@ -48,6 +50,7 @@ export interface Platform {
 
 interface DesktopBridge {
   pickFiles(): Promise<OpenedFile[]>;
+  pickImages(): Promise<OpenedFile[]>;
   readFile(path: string): Promise<OpenedFile>;
   saveFile(name: string, data: Uint8Array): Promise<boolean>;
   saveFiles(files: OpenedFile[]): Promise<boolean>;
@@ -65,12 +68,12 @@ declare global {
   }
 }
 
-function pickWithInput(): Promise<OpenedFile[]> {
+function pickWithInput(accept = 'application/pdf,.pdf'): Promise<OpenedFile[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = 'application/pdf,.pdf';
+    input.accept = accept;
     input.onchange = async () => {
       const files = [...(input.files ?? [])];
       resolve(await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
@@ -82,9 +85,11 @@ function pickWithInput(): Promise<OpenedFile[]> {
 
 const web: Platform = {
   kind: 'web',
-  pickFiles: pickWithInput,
+  pickFiles: () => pickWithInput(),
+  pickImages: () => pickWithInput('image/png,image/jpeg,image/webp,image/gif,image/bmp'),
   async saveFile(name, data) {
-    const blob = new Blob([data as BlobPart], { type: 'application/pdf' });
+    const type = /\.png$/i.test(name) ? 'image/png' : /\.jpe?g$/i.test(name) ? 'image/jpeg' : 'application/pdf';
+    const blob = new Blob([data as BlobPart], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -124,6 +129,7 @@ function desktop(bridge: DesktopBridge): Platform {
   return {
     kind: 'desktop',
     pickFiles: () => bridge.pickFiles(),
+    pickImages: () => bridge.pickImages(),
     readFile: (p) => bridge.readFile(p),
     saveFile: (n, d) => bridge.saveFile(n, d),
     saveFiles: (files) => bridge.saveFiles(files),

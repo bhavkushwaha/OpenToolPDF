@@ -116,6 +116,8 @@ export function useViewer() {
   // pages of the current document exist, so it is applied on "pagesinit".
   const layoutRef = useRef<Layout>('continuous');
   const pagesReady = useRef(false);
+  // The password the document was opened with, so page tools can open it too.
+  const password = useRef<string | undefined>(undefined);
   const [state, setState] = useState<ViewerState>(initial);
   const patch = useCallback((p: Partial<ViewerState>) => setState((s) => ({ ...s, ...p })), []);
 
@@ -184,12 +186,14 @@ export function useViewer() {
           wasmUrl: assetUrl('wasm'),
           iccUrl: assetUrl('iccs'),
         });
+        let typed: string | undefined;
         loading.onPassword = (update: (pw: string) => void, reason: number) => {
           patch({
             password: {
               incorrect: reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD,
               submit: (pw) => {
                 patch({ password: null });
+                typed = pw;
                 update(pw);
               },
               cancel: () => {
@@ -209,6 +213,7 @@ export function useViewer() {
         const old = task.current;
         task.current = loading;
         bytes.current = data;
+        password.current = typed;
         restore.current = at ?? null;
         pagesReady.current = false;
         // Typed as null in PDF.js, but these are the hooks its own viewer uses.
@@ -325,6 +330,8 @@ export function useViewer() {
       parts.current?.link.goToDestination(dest as string);
     },
     bytes: () => bytes.current,
+    /** The password the document was opened with, if it has one. */
+    password: () => password.current,
     /** The document as a file, including annotations and filled-in forms. */
     async fileBytes(): Promise<Uint8Array | null> {
       const doc = parts.current?.viewer.pdfDocument;
