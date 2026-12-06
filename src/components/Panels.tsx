@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, FileText, FolderOpen, Lock, ShieldCheck, Sparkles, X, Zap, Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Lock, ShieldCheck, Sparkles, X, Zap, Search } from 'lucide-react';
+import type { RecentFile } from '../lib/library';
 import type { FindOptions, PasswordRequest, ViewerApi, ViewerState } from '../pdf/useViewer';
 import { platform } from '../platform';
 import { Logo } from './Logo';
@@ -55,7 +56,25 @@ export function SearchBar({ api, state, onClose }: { api: ViewerApi; state: View
 
 /* ----------------------------------------------------------- Welcome */
 
-export function EmptyState({ onOpen, onSample }: { onOpen(): void; onSample(): void }) {
+export function timeAgo(t: number) {
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
+  return new Date(t).toLocaleDateString();
+}
+
+interface EmptyProps {
+  onOpen(): void;
+  onSample(): void;
+  recent: RecentFile[];
+  onOpenRecent(r: RecentFile): void;
+  onForget(key: string): void;
+  onClearRecent(): void;
+}
+
+export function EmptyState({ onOpen, onSample, recent, onOpenRecent, onForget, onClearRecent }: EmptyProps) {
   return (
     <div className="empty">
       <div className="empty-bg">
@@ -80,6 +99,32 @@ export function EmptyState({ onOpen, onSample }: { onOpen(): void; onSample(): v
         <p className="hint">
           or press <kbd>Ctrl</kbd> + <kbd>O</kbd>
         </p>
+        {recent.length > 0 && (
+          <section className="recent" aria-label="Recent files">
+            <div className="recent-head">
+              <span>
+                <Clock size={14} /> Recent
+              </span>
+              <button className="link-btn" onClick={onClearRecent}>
+                Clear
+              </button>
+            </div>
+            <ul>
+              {recent.slice(0, 6).map((r) => (
+                <li key={r.key}>
+                  <button className="recent-item" onClick={() => onOpenRecent(r)} title={r.path ?? r.name}>
+                    <FileText size={16} />
+                    <span className="recent-name">{r.name}</span>
+                    <span className="recent-meta">{timeAgo(r.openedAt)}</span>
+                  </button>
+                  <button className="icon-btn sm recent-x" onClick={() => onForget(r.key)} aria-label={`Remove ${r.name} from recent files`}>
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <ul className="features">
           <li>
             <ShieldCheck size={18} />
@@ -157,6 +202,7 @@ const SHORTCUTS: [string, string[]][] = [
   ['Toggle sidebar', ['Ctrl', 'B']],
   ['Rotate', ['R']],
   ['Full screen', ['F11']],
+  ['Presentation mode', ['F5']],
   ['Show shortcuts', ['?']],
   // Browsers keep these keys for their own tabs, so only the desktop app has them.
   ...(platform.kind === 'desktop'

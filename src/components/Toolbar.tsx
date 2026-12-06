@@ -19,8 +19,12 @@ import {
   X,
   Contrast,
   RefreshCw,
+  Info,
+  Presentation,
+  Clock,
 } from 'lucide-react';
-import type { ViewerApi, ViewerState } from '../pdf/useViewer';
+import type { Layout, ViewerApi, ViewerState } from '../pdf/useViewer';
+import type { RecentFile } from '../lib/library';
 import { Logo } from './Logo';
 
 interface Props {
@@ -41,7 +45,20 @@ interface Props {
   onShortcuts(): void;
   onClose(): void;
   onCheckUpdates?(): void;
+  layout: Layout;
+  onLayout(layout: Layout): void;
+  onProperties(): void;
+  onPresent(): void;
+  recent: RecentFile[];
+  onOpenRecent(r: RecentFile): void;
 }
+
+const LAYOUT_NAMES: [Layout, string][] = [
+  ['continuous', 'Continuous scroll'],
+  ['single', 'Single page'],
+  ['two', 'Two pages'],
+  ['book', 'Book (cover on its own)'],
+];
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
@@ -195,6 +212,31 @@ export function Toolbar(p: Props) {
                   <MenuItem icon={<Contrast size={16} />} onClick={() => (close(), p.onToggleNight())} checked={p.nightPages}>
                     Night pages
                   </MenuItem>
+                  <MenuItem icon={<Presentation size={16} />} hint="F5" onClick={() => (close(), p.onPresent())}>
+                    Presentation mode
+                  </MenuItem>
+                  <MenuItem icon={<Info size={16} />} onClick={() => (close(), p.onProperties())}>
+                    Document properties
+                  </MenuItem>
+                  <div className="menu-sep" />
+                  <div className="menu-label">Page layout</div>
+                  {LAYOUT_NAMES.map(([l, name]) => (
+                    <MenuItem key={l} onClick={() => (close(), p.onLayout(l))} checked={p.layout === l}>
+                      {name}
+                    </MenuItem>
+                  ))}
+                </>
+              )}
+              {has && p.recent.length > 0 && (
+                <>
+                  <div className="menu-sep" />
+                  <div className="menu-label">Recent files</div>
+                  {p.recent.slice(0, 5).map((r) => (
+                    <MenuItem key={r.key} icon={<Clock size={16} />} onClick={() => (close(), p.onOpenRecent(r))}>
+                      <span className="mi-ellipsis">{r.name}</span>
+                    </MenuItem>
+                  ))}
+                  <div className="menu-sep" />
                 </>
               )}
               <MenuItem icon={<Maximize size={16} />} hint="F11" onClick={() => (close(), p.onFullscreen())}>

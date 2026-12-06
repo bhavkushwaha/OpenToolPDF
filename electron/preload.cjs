@@ -12,6 +12,7 @@ ipcRenderer.on('open-file', (_e, file) => {
 
 contextBridge.exposeInMainWorld('openToolDesktop', {
   pickFiles: () => ipcRenderer.invoke('pick-files'),
+  readFile: (file) => ipcRenderer.invoke('read-file', file),
   saveFile: (name, data) => ipcRenderer.invoke('save-file', name, data),
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
   appInfo: () => ipcRenderer.invoke('app-info'),

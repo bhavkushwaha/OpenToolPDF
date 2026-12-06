@@ -20,7 +20,7 @@ let pageLoaded = false;
 
 async function readPdf(file) {
   const data = await fs.readFile(file);
-  return { name: path.basename(file), data: new Uint8Array(data) };
+  return { name: path.basename(file), data: new Uint8Array(data), path: file };
 }
 
 async function sendFile(file) {
@@ -90,6 +90,12 @@ ipcMain.handle('pick-files', async () => {
   });
   if (r.canceled) return [];
   return Promise.all(r.filePaths.map(readPdf));
+});
+
+// Reopen a file from the recent list. Only PDF files are read.
+ipcMain.handle('read-file', async (_e, file) => {
+  if (!isPdf(file) || !path.isAbsolute(file)) throw new Error('Not a PDF file');
+  return readPdf(file);
 });
 
 ipcMain.handle('save-file', async (_e, name, data) => {

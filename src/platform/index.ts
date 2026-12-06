@@ -10,6 +10,8 @@ import { setupPwa, takeSharedFiles } from './pwa';
 export interface OpenedFile {
   name: string;
   data: Uint8Array;
+  /** Where the file lives on disk (desktop only), used to reopen recent files. */
+  path?: string;
 }
 
 export type UpdateStatus =
@@ -36,14 +38,17 @@ export interface Platform {
   saveFile(name: string, data: Uint8Array): Promise<void>;
   /** Files handed to the app by the OS (double-click, "Open with", share sheet). */
   onExternalFile(cb: (file: OpenedFile) => void): () => void;
+  /** Read a file again by its path (desktop only). */
+  readFile?(path: string): Promise<OpenedFile>;
   toggleFullscreen(): Promise<void>;
   updates?: Updates;
 }
 
 interface DesktopBridge {
-  pickFiles(): Promise<{ name: string; data: Uint8Array }[]>;
+  pickFiles(): Promise<OpenedFile[]>;
+  readFile(path: string): Promise<OpenedFile>;
   saveFile(name: string, data: Uint8Array): Promise<void>;
-  onOpenFile(cb: (f: { name: string; data: Uint8Array }) => void): () => void;
+  onOpenFile(cb: (f: OpenedFile) => void): () => void;
   toggleFullscreen(): Promise<void>;
   appInfo(): Promise<{ version: string; canUpdate: boolean }>;
   checkForUpdates(): Promise<void>;
@@ -107,6 +112,7 @@ function desktop(bridge: DesktopBridge): Platform {
   return {
     kind: 'desktop',
     pickFiles: () => bridge.pickFiles(),
+    readFile: (p) => bridge.readFile(p),
     saveFile: (n, d) => bridge.saveFile(n, d),
     onExternalFile: (cb) => bridge.onOpenFile(cb),
     toggleFullscreen: () => bridge.toggleFullscreen(),
