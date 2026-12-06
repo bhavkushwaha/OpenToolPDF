@@ -36,6 +36,8 @@ export interface Platform {
   pickFiles(): Promise<OpenedFile[]>;
   /** Save a copy of the document. */
   saveFile(name: string, data: Uint8Array): Promise<boolean>;
+  /** Save several files at once. Resolves false if the user cancelled. */
+  saveFiles(files: OpenedFile[]): Promise<boolean>;
   /** Files handed to the app by the OS (double-click, "Open with", share sheet). */
   onExternalFile(cb: (file: OpenedFile) => void): () => void;
   /** Read a file again by its path (desktop only). */
@@ -48,6 +50,7 @@ interface DesktopBridge {
   pickFiles(): Promise<OpenedFile[]>;
   readFile(path: string): Promise<OpenedFile>;
   saveFile(name: string, data: Uint8Array): Promise<boolean>;
+  saveFiles(files: OpenedFile[]): Promise<boolean>;
   onOpenFile(cb: (f: OpenedFile) => void): () => void;
   toggleFullscreen(): Promise<void>;
   appInfo(): Promise<{ version: string; canUpdate: boolean }>;
@@ -90,6 +93,14 @@ const web: Platform = {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
     return true;
   },
+  async saveFiles(files) {
+    // One download per file; browsers may ask once to allow several downloads.
+    for (const f of files) {
+      await web.saveFile(f.name, f.data);
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    return true;
+  },
   onExternalFile(cb) {
     // PWA file handling (installed web app opened via "Open with").
     const lq = (window as unknown as { launchQueue?: { setConsumer(fn: (p: { files: FileSystemFileHandle[] }) => void): void } }).launchQueue;
@@ -115,6 +126,7 @@ function desktop(bridge: DesktopBridge): Platform {
     pickFiles: () => bridge.pickFiles(),
     readFile: (p) => bridge.readFile(p),
     saveFile: (n, d) => bridge.saveFile(n, d),
+    saveFiles: (files) => bridge.saveFiles(files),
     onExternalFile: (cb) => bridge.onOpenFile(cb),
     toggleFullscreen: () => bridge.toggleFullscreen(),
     updates: {

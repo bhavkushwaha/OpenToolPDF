@@ -23,6 +23,8 @@ import {
   Presentation,
   Clock,
   PenLine,
+  LayoutGrid,
+  Combine,
 } from 'lucide-react';
 import type { Layout, ViewerApi, ViewerState } from '../pdf/useViewer';
 import type { RecentFile } from '../lib/library';
@@ -54,6 +56,8 @@ interface Props {
   onOpenRecent(r: RecentFile): void;
   annotating: boolean;
   onAnnotate(): void;
+  onOrganize(): void;
+  onMerge(): void;
 }
 
 const LAYOUT_NAMES: [Layout, string][] = [
@@ -211,6 +215,9 @@ export function Toolbar(p: Props) {
                   <MenuItem icon={<PenLine size={16} />} hint="E" onClick={() => (close(), p.onAnnotate())} checked={p.annotating}>
                     Annotate
                   </MenuItem>
+                  <MenuItem icon={<LayoutGrid size={16} />} onClick={() => (close(), p.onOrganize())}>
+                    Organise pages
+                  </MenuItem>
                   <MenuItem icon={<Printer size={16} />} hint="Ctrl+P" onClick={() => (close(), p.onPrint())}>
                     Print
                   </MenuItem>
@@ -248,6 +255,9 @@ export function Toolbar(p: Props) {
                   <div className="menu-sep" />
                 </>
               )}
+              <MenuItem icon={<Combine size={16} />} onClick={() => (close(), p.onMerge())}>
+                Merge PDFs…
+              </MenuItem>
               <MenuItem icon={<Maximize size={16} />} hint="F11" onClick={() => (close(), p.onFullscreen())}>
                 Full screen
               </MenuItem>
