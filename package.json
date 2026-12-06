@@ -25,10 +25,11 @@
     "productName": "OpenToolPDF",
     "copyright": "Copyright (c) 2026 OpenToolPDF contributors",
     "directories": {
-      "output": "release"
+      "output": "release/${version}"
     },
     "files": [
       "dist/**",
+      "!**/*.map",
       "electron/**",
       "package.json"
     ],
@@ -81,7 +82,11 @@
       ],
       "icon": "public/icon.png",
       "category": "Office"
-    }
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "maximum"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

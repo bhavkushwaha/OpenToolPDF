@@ -34,7 +34,7 @@ the ⋯ menu checks right away.
 ## Building locally
 
 ```bash
-npm run dist      # release/OpenToolPDF-Setup-<version>.exe, not published
+npm run dist      # release/<version>/OpenToolPDF-Setup-<version>.exe, not published
 ```
 
 The installer is not code signed yet, so Windows SmartScreen shows
