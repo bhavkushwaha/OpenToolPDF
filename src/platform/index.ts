@@ -1,0 +1,96 @@
+/**
+ * Platform bridge.
+ *
+ * The UI only talks to this module, never to Electron / Capacitor directly,
+ * so the same React code runs on the web, on desktop and (later) on Android.
+ * To add a platform, implement `Platform` and pick it in `detect()`.
+ */
+export interface OpenedFile {
+  name: string;
+  data: Uint8Array;
+}
+
+export interface Platform {
+  kind: 'web' | 'desktop' | 'mobile';
+  /** Show a native "open" dialog. Returns null if the user cancelled. */
+  pickFile(): Promise<OpenedFile | null>;
+  /** Save a copy of the document. */
+  saveFile(name: string, data: Uint8Array): Promise<void>;
+  /** Files handed to the app by the OS (double-click, "Open with", share sheet). */
+  onExternalFile(cb: (file: OpenedFile) => void): () => void;
+  toggleFullscreen(): Promise<void>;
+}
+
+interface DesktopBridge {
+  pickFile(): Promise<{ name: string; data: Uint8Array } | null>;
+  saveFile(name: string, data: Uint8Array): Promise<void>;
+  onOpenFile(cb: (f: { name: string; data: Uint8Array }) => void): () => void;
+  toggleFullscreen(): Promise<void>;
+}
+
+declare global {
+  interface Window {
+    openToolDesktop?: DesktopBridge;
+  }
+}
+
+function pickWithInput(): Promise<OpenedFile | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/pdf,.pdf';
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      resolve(f ? { name: f.name, data: new Uint8Array(await f.arrayBuffer()) } : null);
+    };
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+const web: Platform = {
+  kind: 'web',
+  pickFile: pickWithInput,
+  async saveFile(name, data) {
+    const blob = new Blob([data as BlobPart], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
+  onExternalFile(cb) {
+    // PWA file handling (installed web app opened via "Open with").
+    const lq = (window as unknown as { launchQueue?: { setConsumer(fn: (p: { files: FileSystemFileHandle[] }) => void): void } }).launchQueue;
+    lq?.setConsumer(async ({ files }) => {
+      for (const h of files) {
+        const f = await h.getFile();
+        cb({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
+      }
+    });
+    return () => {};
+  },
+  async toggleFullscreen() {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  },
+};
+
+function desktop(bridge: DesktopBridge): Platform {
+  return {
+    kind: 'desktop',
+    pickFile: () => bridge.pickFile(),
+    saveFile: (n, d) => bridge.saveFile(n, d),
+    onExternalFile: (cb) => bridge.onOpenFile(cb),
+    toggleFullscreen: () => bridge.toggleFullscreen(),
+  };
+}
+
+function detect(): Platform {
+  if (window.openToolDesktop) return desktop(window.openToolDesktop);
+  // Android (Capacitor) will plug in here, see docs/ANDROID.md.
+  return web;
+}
+
+export const platform = detect();
