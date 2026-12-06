@@ -1,6 +1,15 @@
 // Exposes a tiny, safe API to the web UI (see src/platform/index.ts).
 const { contextBridge, ipcRenderer } = require('electron');
 
+// Files from "Open with" or a double-click can arrive before the UI has
+// subscribed. Listen from the start and hold them until it does.
+const openFileListeners = new Set();
+const queuedFiles = [];
+ipcRenderer.on('open-file', (_e, file) => {
+  if (openFileListeners.size) openFileListeners.forEach((cb) => cb(file));
+  else queuedFiles.push(file);
+});
+
 contextBridge.exposeInMainWorld('openToolDesktop', {
   pickFile: () => ipcRenderer.invoke('pick-file'),
   saveFile: (name, data) => ipcRenderer.invoke('save-file', name, data),
@@ -14,8 +23,8 @@ contextBridge.exposeInMainWorld('openToolDesktop', {
     return () => ipcRenderer.removeListener('update-status', handler);
   },
   onOpenFile: (cb) => {
-    const handler = (_e, file) => cb(file);
-    ipcRenderer.on('open-file', handler);
-    return () => ipcRenderer.removeListener('open-file', handler);
+    openFileListeners.add(cb);
+    queuedFiles.splice(0).forEach((file) => cb(file));
+    return () => openFileListeners.delete(cb);
   },
 });
