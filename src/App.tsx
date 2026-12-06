@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileUp } from 'lucide-react';
-import { emptyViewerState, type ViewerApi, type ViewerState } from './pdf/useViewer';
+import { emptyViewerState, type Layout, type Restore, type ViewerApi, type ViewerState } from './pdf/useViewer';
+import { clearRecent, docKey, forgetFile, lastPosition, onRecentChange, openRecent, recentFiles, rememberFile, type RecentFile } from './lib/library';
+import { PropertiesDialog } from './components/Properties';
 import { printDocument } from './pdf/print';
 import { platform, type OpenedFile } from './platform';
 import { Toolbar } from './components/Toolbar';
@@ -16,6 +18,13 @@ type Theme = 'light' | 'dark';
 interface Tab {
   id: string;
   file: OpenedFile;
+  restore?: Restore;
+}
+
+const LAYOUTS: Layout[] = ['continuous', 'single', 'two', 'book'];
+function initialLayout(): Layout {
+  const saved = localStorage.getItem('otp.layout') as Layout;
+  return LAYOUTS.includes(saved) ? saved : 'continuous';
 }
 
 function initialTheme(): Theme {
@@ -47,6 +56,17 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const has = !!state.doc;
   const updates = useUpdates();
+  const [layout, setLayout] = useState<Layout>(initialLayout);
+  const [recent, setRecent] = useState<RecentFile[]>(recentFiles);
+  const [properties, setProperties] = useState(false);
+  const [presenting, setPresenting] = useState(false);
+  const activeFile = tabs.find((t) => t.id === activeId)?.file;
+
+  useEffect(() => {
+    const off = onRecentChange(() => setRecent(recentFiles()));
+    return () => void off();
+  }, []);
+  useEffect(() => localStorage.setItem('otp.layout', layout), [layout]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -70,9 +90,22 @@ export default function App() {
         return list;
       }
       setActiveId(id);
-      return [...list, { id, file }];
+      return [...list, { id, file, restore: lastPosition(docKey(file)) }];
     });
+    rememberFile(file);
   }, []);
+
+  const openFromRecent = useCallback(
+    async (r: RecentFile) => {
+      try {
+        openFile(await openRecent(r));
+      } catch (e) {
+        setNotice((e as Error).message || `Could not open "${r.name}".`);
+        forgetFile(r.key);
+      }
+    },
+    [openFile],
+  );
 
   const closeTab = useCallback((id: string) => {
     setTabs((list) => {
@@ -91,13 +124,47 @@ export default function App() {
     setStates((s) => (s[id] === r.state ? s : { ...s, [id]: r.state }));
   }, []);
 
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
   const onFail = useCallback(
     (id: string, error: string | null) => {
+      const file = tabsRef.current.find((t) => t.id === id)?.file;
       closeTab(id);
-      if (error) setNotice(error);
+      if (error) {
+        setNotice(error);
+        if (file) forgetFile(docKey(file));
+      }
     },
     [closeTab],
   );
+
+  // Presentation mode: full screen, one page at a time, fitted to the screen.
+  const savedScale = useRef('auto');
+  const present = useCallback(() => {
+    if (!state.doc) return;
+    savedScale.current = state.scaleValue;
+    setSearch(false);
+    setPresenting(true);
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }, [state.doc, state.scaleValue]);
+  const stopPresenting = useCallback(() => {
+    setPresenting(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => api.setScale(presenting ? 'page-fit' : savedScale.current), 60);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presenting]);
+  useEffect(() => {
+    if (!presenting) return;
+    const onFs = () => !document.fullscreenElement && setPresenting(false);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, [presenting]);
+  useEffect(() => {
+    if (presenting && !has) setPresenting(false);
+  }, [presenting, has]);
 
   const switchTab = useCallback(
     (id: string) => {
@@ -197,6 +264,15 @@ export default function App() {
       const mod = e.ctrlKey || e.metaKey;
       const typing = (e.target as Element | null)?.closest?.('input, textarea, [contenteditable]');
       const k = e.key.toLowerCase();
+      if (presenting) {
+        if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) return e.preventDefault(), api.next();
+        if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) return e.preventDefault(), api.prev();
+        if (e.key === 'Home') return e.preventDefault(), api.goTo(1);
+        if (e.key === 'End') return e.preventDefault(), api.goTo(state.pages);
+        if (e.key === 'Escape' || e.key === 'F5') return e.preventDefault(), stopPresenting();
+        return;
+      }
+      if (e.key === 'F5' && has) return e.preventDefault(), present();
       if (mod && k === 'o') return e.preventDefault(), openPicker();
       if (e.key === 'F11') return e.preventDefault(), platform.toggleFullscreen();
       // Browsers keep Ctrl+Tab and Ctrl+W for their own tabs.
@@ -223,7 +299,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [has, api, openPicker, save, print, state.pages, activeId, cycleTab, closeDoc]);
+  }, [has, api, openPicker, save, print, state.pages, activeId, cycleTab, closeDoc, presenting, present, stopPresenting]);
 
   // '?' should also work on the welcome screen.
   useEffect(() => {
@@ -239,7 +315,7 @@ export default function App() {
   );
 
   return (
-    <div className={`app ${has ? 'has-doc' : ''} ${tabs.length ? 'has-tabs' : ''} ${night ? 'night' : ''}`}>
+    <div className={`app ${has ? 'has-doc' : ''} ${tabs.length ? 'has-tabs' : ''} ${night ? 'night' : ''} ${presenting ? 'presenting' : ''}`}>
       <Toolbar
         state={state}
         api={api}
@@ -258,6 +334,12 @@ export default function App() {
         onShortcuts={() => setShortcuts(true)}
         onClose={closeDoc}
         onCheckUpdates={updates.supported ? updates.check : undefined}
+        layout={layout}
+        onLayout={setLayout}
+        onProperties={() => setProperties(true)}
+        onPresent={present}
+        recent={recent}
+        onOpenRecent={openFromRecent}
       />
       {tabs.length > 0 && (
         <TabBar tabs={tabInfo} activeId={activeId} onSelect={switchTab} onClose={closeTab} onOpen={openPicker} />
@@ -265,7 +347,10 @@ export default function App() {
       <div className="body">
         {has && <Sidebar key={activeId} doc={state.doc!} page={state.page} rotation={state.rotation} api={api} open={sidebar} />}
         {has && sidebar && <div className="sidebar-scrim" onClick={() => setSidebar(false)} />}
-        <main className="stage">
+        <main
+          className="stage"
+          onClick={(e) => presenting && !(e.target as Element).closest('a, button') && api.next()}
+        >
           {search && has && (
             <SearchBar
               key={activeId}
@@ -278,9 +363,28 @@ export default function App() {
             />
           )}
           {tabs.map((t) => (
-            <DocumentView key={t.id} id={t.id} file={t.file} active={t.id === activeId} onReport={onReport} onFail={onFail} />
+            <DocumentView
+              key={t.id}
+              id={t.id}
+              file={t.file}
+              restore={t.restore}
+              active={t.id === activeId}
+              layout={presenting ? 'single' : layout}
+              trackPosition={!presenting}
+              onReport={onReport}
+              onFail={onFail}
+            />
           ))}
-          {!tabs.length && <EmptyState onOpen={openPicker} onSample={openSample} />}
+          {!tabs.length && (
+            <EmptyState
+              onOpen={openPicker}
+              onSample={openSample}
+              recent={recent}
+              onOpenRecent={openFromRecent}
+              onForget={forgetFile}
+              onClearRecent={clearRecent}
+            />
+          )}
           {has && (
             <div className="page-pill" aria-live="polite">
               Page {state.page} of {state.pages}
@@ -302,6 +406,14 @@ export default function App() {
         <PrintPreview doc={state.doc} fileName={state.fileName} page={state.page} rotation={state.rotation} onClose={() => setPrinting(false)} />
       )}
       {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
+      {properties && state.doc && (
+        <PropertiesDialog doc={state.doc} fileName={state.fileName} fileSize={activeFile?.data.byteLength ?? 0} onClose={() => setProperties(false)} />
+      )}
+      {presenting && (
+        <button className="present-exit" onClick={stopPresenting} aria-label="Exit presentation">
+          Esc to exit
+        </button>
+      )}
       {(state.error || notice) && (
         <Toast
           message={state.error ?? notice!}

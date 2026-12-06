@@ -20,6 +20,10 @@ Everything runs on your device. Files are never uploaded anywhere.
 ## Features
 
 - **Tabs**: open several PDFs at once and switch between them; each keeps its own page and zoom
+- **Picks up where you left off**: recent files on the welcome screen, and every document reopens at its last page and zoom
+- **Page layouts**: continuous scroll, single page, two pages side by side, or book layout with the cover on its own
+- **Presentation mode** (<kbd>F5</kbd>): full screen, one page at a time, arrow keys or click to advance
+- **Document properties**: title, author, dates, PDF version and page size
 - **Smooth reading**: continuous scrolling, lazy rendering, crisp text at any zoom (10% to 2500%)
 - **Thumbnails and outline** sidebar to jump around long documents
 - **Find in document** with live highlighting, match case and whole word options
@@ -106,8 +110,7 @@ so adding a platform means implementing one small interface.
 - [x] Tabs for several documents
 - [x] Installable web app (PWA) for phones and desktops
 - [ ] Android app (Capacitor)
-- [ ] Recent files
-- [ ] Two page (book) layout
+- [x] Recent files, reopen at the last page, page layouts, presentation mode
 - [ ] Highlights, notes and form filling
 - [ ] Merge, split and reorder pages
 

@@ -1583,3 +1583,204 @@ kbd {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Reading comfort: menu labels, recent files, properties, presentation
+   ========================================================================== */
+.menu-label {
+  padding: 6px 10px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.mi-ellipsis {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent {
+  width: 100%;
+  max-width: 460px;
+  margin: 4px auto 18px;
+  text-align: left;
+}
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.recent-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--accent);
+  cursor: pointer;
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+.recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.recent li {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+.recent li:hover {
+  background: var(--surface-2);
+}
+.recent-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.recent-item svg {
+  flex: none;
+  color: var(--accent);
+}
+.recent-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-meta {
+  flex: none;
+  font-size: 12px;
+  color: var(--faint);
+}
+.recent-x {
+  opacity: 0;
+  margin-right: 4px;
+}
+.recent li:hover .recent-x,
+.recent-x:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .recent-x {
+    opacity: 0.7;
+  }
+}
+
+.modal-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.props {
+  margin: 4px 0 0;
+  display: grid;
+  gap: 2px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.props div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 12px;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.props div:last-child {
+  border-bottom: 0;
+}
+.props dt {
+  color: var(--muted);
+}
+.props dd {
+  margin: 0;
+  word-break: break-word;
+}
+.muted {
+  color: var(--muted);
+}
+
+/* Presentation mode: only the page, on black. */
+.presenting .toolbar,
+.presenting .tabbar,
+.presenting .side-panel,
+.presenting .sidebar-scrim,
+.presenting .page-pill,
+.presenting .update-card {
+  display: none !important;
+}
+.presenting .stage {
+  background: #000;
+  cursor: pointer;
+}
+.presenting .viewer-container {
+  overflow: hidden;
+}
+.presenting .pdfViewer {
+  padding: 0;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.presenting .pdfViewer .page {
+  --page-margin: 0 auto;
+  box-shadow: none;
+  border-radius: 0;
+}
+.present-exit {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 50;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.75);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.presenting:hover .present-exit {
+  opacity: 1;
+}
+@media (max-width: 640px) {
+  .props div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

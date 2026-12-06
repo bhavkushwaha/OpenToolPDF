@@ -9,6 +9,23 @@ export interface PasswordRequest {
   cancel(): void;
 }
 
+/** How pages are laid out: one long scroll, one page at a time, or side by side. */
+export type Layout = 'continuous' | 'single' | 'two' | 'book';
+
+// PDF.js ScrollMode / SpreadMode values.
+const LAYOUTS: Record<Layout, { scroll: number; spread: number }> = {
+  continuous: { scroll: 0, spread: 0 },
+  single: { scroll: 3, spread: 0 },
+  two: { scroll: 0, spread: 1 },
+  book: { scroll: 0, spread: 2 },
+};
+
+/** Where to put the reader when a document opens. */
+export interface Restore {
+  page: number;
+  scale: string;
+}
+
 export interface FindOptions {
   caseSensitive: boolean;
   entireWord: boolean;
@@ -28,6 +45,7 @@ export interface ViewerState {
   password: PasswordRequest | null;
   matches: { current: number; total: number };
   findPending: boolean;
+  layout: Layout;
 }
 
 const initial: ViewerState = {
@@ -44,6 +62,7 @@ const initial: ViewerState = {
   password: null,
   matches: { current: 0, total: 0 },
   findPending: false,
+  layout: 'continuous',
 };
 
 /**
@@ -63,6 +82,7 @@ export function useViewer() {
   const task = useRef<{ destroy(): Promise<void> } | null>(null);
   // Bumped by close(), so an open() that finishes afterwards is discarded.
   const generation = useRef(0);
+  const restore = useRef<Restore | null>(null);
   const [state, setState] = useState<ViewerState>(initial);
   const patch = useCallback((p: Partial<ViewerState>) => setState((s) => ({ ...s, ...p })), []);
 
@@ -83,7 +103,10 @@ export function useViewer() {
     link.setViewer(viewer);
 
     bus.on('pagesinit', () => {
-      viewer.currentScaleValue = window.innerWidth < 700 ? 'page-width' : 'auto';
+      const r = restore.current;
+      restore.current = null;
+      viewer.currentScaleValue = r?.scale || (window.innerWidth < 700 ? 'page-width' : 'auto');
+      if (r && r.page > 1 && r.page <= viewer.pagesCount) viewer.currentPageNumber = r.page;
     });
     bus.on('pagechanging', (e: { pageNumber: number }) => patch({ page: e.pageNumber }));
     bus.on('scalechanging', (e: { scale: number; presetValue?: string }) =>
@@ -101,7 +124,7 @@ export function useViewer() {
   }, [patch]);
 
   const open = useCallback(
-    async (name: string, data: Uint8Array) => {
+    async (name: string, data: Uint8Array, at?: Restore) => {
       const gen = generation.current;
       patch({ loading: true, progress: 0, error: null });
       try {
@@ -142,6 +165,7 @@ export function useViewer() {
         const old = task.current;
         task.current = loading;
         bytes.current = data;
+        restore.current = at ?? null;
         p.viewer.setDocument(doc);
         p.link.setDocument(doc, null);
         p.find.setDocument(doc);
@@ -210,6 +234,14 @@ export function useViewer() {
     setScale(value: string) {
       const v = parts.current?.viewer;
       if (v?.pdfDocument) v.currentScaleValue = value;
+    },
+    setLayout(layout: Layout) {
+      const v = parts.current?.viewer;
+      if (!v) return;
+      const m = LAYOUTS[layout];
+      v.scrollMode = m.scroll;
+      v.spreadMode = m.spread;
+      patch({ layout });
     },
     rotate(delta: number) {
       const v = parts.current?.viewer;
