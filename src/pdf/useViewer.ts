@@ -112,6 +112,10 @@ export function useViewer() {
   // Bumped by close(), so an open() that finishes afterwards is discarded.
   const generation = useRef(0);
   const restore = useRef<Restore | null>(null);
+  // The layout the reader picked. PDF.js can only switch layouts once the
+  // pages of the current document exist, so it is applied on "pagesinit".
+  const layoutRef = useRef<Layout>('continuous');
+  const pagesReady = useRef(false);
   const [state, setState] = useState<ViewerState>(initial);
   const patch = useCallback((p: Partial<ViewerState>) => setState((s) => ({ ...s, ...p })), []);
 
@@ -135,6 +139,10 @@ export function useViewer() {
     link.setViewer(viewer);
 
     bus.on('pagesinit', () => {
+      pagesReady.current = true;
+      const m = LAYOUTS[layoutRef.current];
+      viewer.scrollMode = m.scroll;
+      viewer.spreadMode = m.spread;
       const r = restore.current;
       restore.current = null;
       viewer.currentScaleValue = r?.scale || (window.innerWidth < 700 ? 'page-width' : 'auto');
@@ -202,6 +210,7 @@ export function useViewer() {
         task.current = loading;
         bytes.current = data;
         restore.current = at ?? null;
+        pagesReady.current = false;
         // Typed as null in PDF.js, but these are the hooks its own viewer uses.
         const storage = doc.annotationStorage as unknown as { onSetModified: () => void; onResetModified: () => void };
         storage.onSetModified = () => patch({ modified: true });
@@ -246,6 +255,7 @@ export function useViewer() {
       p.viewer.setDocument(null as unknown as PDFDocumentProxy);
       p.link.setDocument(null, null);
     }
+    pagesReady.current = false;
     task.current?.destroy();
     task.current = null;
     bytes.current = null;
@@ -281,11 +291,14 @@ export function useViewer() {
       if (v?.pdfDocument) v.currentScaleValue = value;
     },
     setLayout(layout: Layout) {
+      layoutRef.current = layout;
       const v = parts.current?.viewer;
-      if (!v) return;
-      const m = LAYOUTS[layout];
-      v.scrollMode = m.scroll;
-      v.spreadMode = m.spread;
+      // Before the pages exist, switching would crash PDF.js; "pagesinit" applies it.
+      if (v?.pdfDocument && pagesReady.current) {
+        const m = LAYOUTS[layout];
+        v.scrollMode = m.scroll;
+        v.spreadMode = m.spread;
+      }
       patch({ layout });
     },
     rotate(delta: number) {

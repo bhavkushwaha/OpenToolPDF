@@ -1,7 +1,7 @@
 {
   "name": "opentoolpdf",
   "productName": "OpenToolPDF",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "A fast, modern, open source PDF viewer for web and desktop (Android coming soon).",
   "license": "MIT",
   "author": "OpenToolPDF contributors",
