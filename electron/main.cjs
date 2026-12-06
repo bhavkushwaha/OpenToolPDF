@@ -11,8 +11,12 @@ const { setupUpdates } = require('./updater.cjs');
 registerScheme();
 
 const isPdf = (p) => typeof p === 'string' && /\.pdf$/i.test(p);
+// PDF paths from a command line, resolved against the folder it ran in.
+const pdfArgs = (argv, cwd) =>
+  argv.slice(1).filter((a) => isPdf(a) && !a.startsWith('-')).map((a) => path.resolve(cwd || process.cwd(), a));
 let win = null;
-let pending = []; // files to open once the renderer is ready
+let pending = []; // files to open once the page has loaded
+let pageLoaded = false;
 
 async function readPdf(file) {
   const data = await fs.readFile(file);
@@ -20,7 +24,7 @@ async function readPdf(file) {
 }
 
 async function sendFile(file) {
-  if (!win || win.webContents.isLoading()) return void pending.push(file);
+  if (!win || !pageLoaded) return void pending.push(file);
   try {
     win.webContents.send('open-file', await readPdf(file));
   } catch (e) {
@@ -53,7 +57,9 @@ function createWindow() {
   if (devUrl) win.loadURL(devUrl);
   else win.loadURL('app://bundle/index.html');
 
+  win.webContents.on('did-start-loading', () => (pageLoaded = false));
   win.webContents.on('did-finish-load', () => {
+    pageLoaded = true;
     const files = pending;
     pending = [];
     files.forEach(sendFile);
@@ -70,7 +76,10 @@ function createWindow() {
       if (/^https?:|^mailto:/.test(url)) shell.openExternal(url);
     }
   });
-  win.on('closed', () => (win = null));
+  win.on('closed', () => {
+    win = null;
+    pageLoaded = false;
+  });
 }
 
 ipcMain.handle('pick-file', async () => {
@@ -98,8 +107,8 @@ ipcMain.handle('toggle-fullscreen', () => win && win.setFullScreen(!win.isFullSc
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', (_e, argv) => {
-    argv.filter(isPdf).forEach(sendFile);
+  app.on('second-instance', (_e, argv, workingDirectory) => {
+    pdfArgs(argv, workingDirectory).forEach(sendFile);
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
@@ -112,7 +121,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.whenReady().then(() => {
     serveBundle();
-    pending.push(...process.argv.slice(1).filter(isPdf));
+    pending.push(...pdfArgs(process.argv));
     createWindow();
     setupUpdates(() => win);
     app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());

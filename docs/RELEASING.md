@@ -20,7 +20,7 @@ OpenToolPDF follows [semantic versioning](https://semver.org): `0.1.1` for fixes
 
    Tags are plain numbers (`0.2.1`, not `v0.2.1`) so they never clash with the version branches.
 
-7. The **Release** workflow builds the Windows installer and publishes it as a GitHub Release.
+7. The **Release** workflow builds the Windows installer and publishes it, with `latest.yml` and the blockmap, as a single GitHub Release.
 
 ## How installed apps update
 
