@@ -1,7 +1,7 @@
 {
   "name": "opentoolpdf",
   "productName": "OpenToolPDF",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "A fast, modern, open source PDF viewer for web and desktop (Android coming soon).",
   "license": "MIT",
   "author": "OpenToolPDF contributors",
@@ -92,6 +92,7 @@
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -100,7 +101,6 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "lucide-react": "^1.88.0",
-    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

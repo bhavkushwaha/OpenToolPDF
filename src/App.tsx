@@ -13,6 +13,7 @@ import { DocumentView, type TabReport } from './components/DocumentView';
 import { TabBar } from './components/TabBar';
 import { AnnotateBar } from './components/AnnotateBar';
 import { Organizer } from './components/Organizer';
+import { ImagesToPdfDialog, ToolsDialog, type ToolId } from './components/Convert';
 import { EmptyState, PasswordDialog, SearchBar, ShortcutsDialog, Toast } from './components/Panels';
 
 type Theme = 'light' | 'dark';
@@ -27,7 +28,7 @@ interface Tab {
 
 interface OrganizerJob {
   kind: 'edit' | 'merge';
-  files: OpenedFile[];
+  files: (OpenedFile & { password?: string })[];
   tabId?: string;
 }
 
@@ -76,6 +77,8 @@ export default function App() {
   const [presenting, setPresenting] = useState(false);
   const [annotating, setAnnotating] = useState(false);
   const [organizer, setOrganizer] = useState<OrganizerJob | null>(null);
+  const [tools, setTools] = useState<ToolId | null>(null);
+  const [pictures, setPictures] = useState<OpenedFile[] | null>(null);
   const activeFile = tabs.find((t) => t.id === activeId)?.file;
 
   useEffect(() => {
@@ -253,7 +256,7 @@ export default function App() {
       if (annotating) api.setTool(0);
       setAnnotating(false);
       setSearch(false);
-      setOrganizer({ kind: 'edit', files: [{ name: state.fileName, data }], tabId: activeId });
+      setOrganizer({ kind: 'edit', files: [{ name: state.fileName, data, password: api.password() }], tabId: activeId });
     } catch (e) {
       setNotice(`Could not prepare the pages: ${(e as Error).message}`);
     }
@@ -262,6 +265,39 @@ export default function App() {
   const merge = useCallback(async () => {
     const picked = await platform.pickFiles();
     if (picked.length) setOrganizer({ kind: 'merge', files: picked });
+  }, []);
+
+  // Convert & optimise: the result replaces the open document until saved.
+  const openTools = useCallback(
+    (tool: ToolId = 'compress') => {
+      if (!state.doc) return;
+      if (annotating) api.setTool(0);
+      setAnnotating(false);
+      setSearch(false);
+      setTools(tool);
+    },
+    [state.doc, annotating, api],
+  );
+  const toolsBytes = useCallback(() => api.fileBytes(), [api]);
+  const applyTool = useCallback(
+    (bytes: Uint8Array, message: string) => {
+      const id = activeId;
+      setTools(null);
+      if (!id) return;
+      setTabs((list) => list.map((t) => (t.id === id ? { ...t, file: { name: t.file.name, data: bytes }, edited: true, restore: { page: state.page, scale: state.scaleValue } } : t)));
+      setNotice(message);
+    },
+    [activeId, state.page, state.scaleValue],
+  );
+  const picturesToPdf = useCallback(async () => {
+    const picked = await platform.pickImages();
+    if (picked.length) setPictures(picked);
+  }, []);
+  const createFromPictures = useCallback((bytes: Uint8Array, name: string) => {
+    setPictures(null);
+    const id = `t${nextId++}`;
+    setTabs((list) => [...list, { id, file: { name, data: bytes }, edited: true }]);
+    setActiveId(id);
   }, []);
 
   const applyOrganizer = useCallback(
@@ -343,7 +379,7 @@ export default function App() {
   useEffect(() => {
     const desktop = platform.kind === 'desktop';
     const onKey = (e: KeyboardEvent) => {
-      if (organizer) return; // the organiser handles its own keys
+      if (organizer || tools || pictures) return; // these windows handle their own keys
       const mod = e.ctrlKey || e.metaKey;
       const typing = (e.target as Element | null)?.closest?.('input, textarea, [contenteditable]');
       const k = e.key.toLowerCase();
@@ -386,7 +422,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [has, api, openPicker, save, print, state.pages, state.hasSelection, activeId, cycleTab, closeDoc, presenting, present, stopPresenting, annotating, toggleAnnotate, organizer]);
+  }, [has, api, openPicker, save, print, state.pages, state.hasSelection, activeId, cycleTab, closeDoc, presenting, present, stopPresenting, annotating, toggleAnnotate, organizer, tools, pictures]);
 
   // '?' should also work on the welcome screen.
   useEffect(() => {
@@ -431,6 +467,8 @@ export default function App() {
         onAnnotate={toggleAnnotate}
         onOrganize={organize}
         onMerge={merge}
+        onTools={openTools}
+        onPictures={picturesToPdf}
       />
       {tabs.length > 0 && (
         <TabBar tabs={tabInfo} activeId={activeId} onSelect={switchTab} onClose={closeTab} onOpen={openPicker} />
@@ -476,6 +514,7 @@ export default function App() {
               onForget={forgetFile}
               onClearRecent={clearRecent}
               onMerge={merge}
+              onPictures={picturesToPdf}
             />
           )}
           {has && (
@@ -507,6 +546,20 @@ export default function App() {
           onClose={() => setOrganizer(null)}
         />
       )}
+      {tools && state.doc && (
+        <ToolsDialog
+          key={activeId}
+          doc={state.doc}
+          fileName={state.fileName}
+          page={state.page}
+          getBytes={toolsBytes}
+          password={api.password()}
+          initial={tools}
+          onApply={applyTool}
+          onClose={() => setTools(null)}
+        />
+      )}
+      {pictures && <ImagesToPdfDialog images={pictures} onCreate={createFromPictures} onClose={() => setPictures(null)} />}
       {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
       {properties && state.doc && (
         <PropertiesDialog doc={state.doc} fileName={state.fileName} fileSize={activeFile?.data.byteLength ?? 0} onClose={() => setProperties(false)} />

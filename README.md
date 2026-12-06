@@ -27,6 +27,8 @@ Everything runs on your device. Files are never uploaded anywhere.
 - **Annotate** (<kbd>E</kbd>): highlight text, add text boxes, draw freehand and place images, in any colour; undo and redo; saved into the PDF with "Save a copy"
 - **Organise pages**: drag pages to reorder, rotate, delete, insert blank pages or pages from other PDFs, extract a selection, or split a file into parts
 - **Merge PDFs** into one, choosing the page order first
+- **Convert & optimise**: compress a PDF (lossless, or by shrinking large pictures while text stays sharp), add a watermark, page numbers, or a header and footer, save pages as PNG or JPEG pictures, and add or remove a password (AES-256)
+- **Pictures to PDF**: turn photos, scans or screenshots into one PDF, on A4, Letter or pages that fit each picture
 - **Smooth reading**: continuous scrolling, lazy rendering, crisp text at any zoom (10% to 2500%)
 - **Thumbnails and outline** sidebar to jump around long documents
 - **Find in document** with live highlighting, match case and whole word options
@@ -34,7 +36,7 @@ Everything runs on your device. Files are never uploaded anywhere.
 - **Rotate**, **full screen**, **print** and **save a copy**
 - **Light and dark themes**, plus **night pages** that soften the page colours for reading in the dark
 - **Selectable text and working links** (internal links jump, external links open in your browser)
-- **Password protected PDFs**
+- **Password protected PDFs**: open them, and page tools work on them too
 - **Drag and drop** one or more files anywhere, **Ctrl + O**, or "Open with" from your file manager
 - **Installable web app**: add it to your phone's home screen or your desktop, works offline, and accepts PDFs shared from other apps on Android
 - **Keyboard first**: press <kbd>?</kbd> for every shortcut
@@ -88,7 +90,7 @@ One web code base, many shells:
 
 ```
 src/                  React + TypeScript UI (shared by every platform)
-  pdf/                PDF.js engine, viewer hook, printing
+  pdf/                PDF.js engine, viewer hook, printing, page tools and conversions
   platform/           the only place that knows which platform we run on
   components/         toolbar, sidebar, search, dialogs, welcome screen
 electron/             desktop shell: window, native open/save dialogs, "Open with"
@@ -99,6 +101,7 @@ docs/                 screenshots and the Android plan
 ```
 
 - **Rendering**: [Mozilla PDF.js](https://mozilla.github.io/pdf.js/), the engine inside Firefox.
+- **Editing and conversions**: [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (the maintained fork with encryption support), loaded only when a page tool is used.
 - **UI**: React 19, Vite, TypeScript, [Lucide](https://lucide.dev) icons. No UI framework, just one stylesheet with design tokens in `src/styles.css`.
 - **Desktop**: Electron. The UI is served from a private `app://` scheme so it behaves exactly like the web build.
 - **Android**: planned with Capacitor, reusing the same `dist/` build. See [docs/ANDROID.md](docs/ANDROID.md).
@@ -115,8 +118,12 @@ so adding a platform means implementing one small interface.
 - [ ] Android app (Capacitor)
 - [x] Recent files, reopen at the last page, page layouts, presentation mode
 - [x] Highlights, text notes, drawing and images saved into the PDF
-- [ ] Form filling and signatures
 - [x] Merge, split and reorder pages
+- [x] Convert and optimise: compress, watermark, page numbers, headers and footers, pictures to and from PDF, passwords
+- [ ] Scanned PDFs made searchable with offline text recognition (OCR)
+- [ ] Polish, plus macOS and Linux releases
+- [ ] 1.0: stable release
+- [ ] Later: form filling and signatures, editable text from scans
 
 ## Hosting the web app
 

@@ -25,6 +25,8 @@ import {
   PenLine,
   LayoutGrid,
   Combine,
+  Wand2,
+  Images,
 } from 'lucide-react';
 import type { Layout, ViewerApi, ViewerState } from '../pdf/useViewer';
 import type { RecentFile } from '../lib/library';
@@ -58,6 +60,8 @@ interface Props {
   onAnnotate(): void;
   onOrganize(): void;
   onMerge(): void;
+  onTools(): void;
+  onPictures(): void;
 }
 
 const LAYOUT_NAMES: [Layout, string][] = [
@@ -218,6 +222,9 @@ export function Toolbar(p: Props) {
                   <MenuItem icon={<LayoutGrid size={16} />} onClick={() => (close(), p.onOrganize())}>
                     Organise pages
                   </MenuItem>
+                  <MenuItem icon={<Wand2 size={16} />} onClick={() => (close(), p.onTools())}>
+                    Convert &amp; optimise…
+                  </MenuItem>
                   <MenuItem icon={<Printer size={16} />} hint="Ctrl+P" onClick={() => (close(), p.onPrint())}>
                     Print
                   </MenuItem>
@@ -257,6 +264,9 @@ export function Toolbar(p: Props) {
               )}
               <MenuItem icon={<Combine size={16} />} onClick={() => (close(), p.onMerge())}>
                 Merge PDFs…
+              </MenuItem>
+              <MenuItem icon={<Images size={16} />} onClick={() => (close(), p.onPictures())}>
+                Pictures to PDF…
               </MenuItem>
               <MenuItem icon={<Maximize size={16} />} hint="F11" onClick={() => (close(), p.onFullscreen())}>
                 Full screen

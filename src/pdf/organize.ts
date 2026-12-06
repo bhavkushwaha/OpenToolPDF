@@ -20,27 +20,31 @@ const A4: [number, number] = [595.28, 841.89];
 let counter = 0;
 export const newItemId = () => `p${Date.now().toString(36)}${counter++}`;
 
-async function lib() {
-  return import('pdf-lib');
+export async function lib() {
+  return import('@cantoo/pdf-lib');
 }
 
-async function loadSources(sources: Uint8Array[]) {
+/** A PDF to read, with the password it was opened with if it has one. */
+export type Source = Uint8Array | { data: Uint8Array; password?: string };
+
+export async function loadPdf(source: Source, label = 'This file') {
   const { PDFDocument } = await lib();
-  return Promise.all(
-    sources.map(async (bytes, i) => {
-      try {
-        return await PDFDocument.load(bytes, { updateMetadata: false });
-      } catch (e) {
-        const msg = (e as Error).message || '';
-        if (/encrypt/i.test(msg)) throw new Error(`File ${i + 1} is password protected. Page tools can't change protected PDFs yet.`);
-        throw e;
-      }
-    }),
-  );
+  const { data, password } = source instanceof Uint8Array ? { data: source, password: undefined } : source;
+  try {
+    return await PDFDocument.load(data, { updateMetadata: false, password });
+  } catch (e) {
+    const msg = (e as Error).message || '';
+    if (/encrypt|password/i.test(msg)) throw new Error(`${label} is password protected. Open it with its password first.`);
+    throw e;
+  }
+}
+
+async function loadSources(sources: Source[]) {
+  return Promise.all(sources.map((s, i) => loadPdf(s, sources.length > 1 ? `File ${i + 1}` : 'This file')));
 }
 
 /** Builds a new PDF with the pages in the given order. */
-export async function buildPdf(sources: Uint8Array[], items: PageItem[]): Promise<Uint8Array> {
+export async function buildPdf(sources: Source[], items: PageItem[]): Promise<Uint8Array> {
   const { PDFDocument, degrees } = await lib();
   const docs = await loadSources(sources);
   const out = await PDFDocument.create();
@@ -57,7 +61,7 @@ export async function buildPdf(sources: Uint8Array[], items: PageItem[]): Promis
 }
 
 /** Size of a page in points, used to make blank pages match their neighbours. */
-export async function pageSize(source: Uint8Array, index: number): Promise<{ width: number; height: number }> {
+export async function pageSize(source: Source, index: number): Promise<{ width: number; height: number }> {
   try {
     const [doc] = await loadSources([source]);
     const p = doc.getPage(index);
