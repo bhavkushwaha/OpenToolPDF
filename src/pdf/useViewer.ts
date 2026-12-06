@@ -338,7 +338,13 @@ export function useViewer() {
     },
     setTool(mode: ToolMode) {
       const v = parts.current?.viewer;
-      if (v?.pdfDocument) v.annotationEditorMode = { mode };
+      // The image tool asks for a picture straight away instead of waiting
+      // for a click on the page.
+      if (v?.pdfDocument) v.annotationEditorMode = { mode, isFromKeyboard: mode === Tool.image };
+    },
+    /** Asks for another picture to place on the current page. */
+    addImage() {
+      parts.current?.bus.dispatch('switchannotationeditorparams', { source: null, type: 2 /* CREATE */, value: undefined });
     },
     setToolParam(type: number, value: string | number | boolean) {
       parts.current?.bus.dispatch('switchannotationeditorparams', { source: null, type, value });
