@@ -122,6 +122,20 @@ ipcMain.handle('save-file', async (_e, name, data) => {
   return true;
 });
 
+// Save several files at once (split, extract): pick a folder, never overwrite.
+ipcMain.handle('save-files', async (_e, files) => {
+  const r = await dialog.showOpenDialog(win, { title: 'Choose a folder for the PDFs', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return false;
+  for (const f of files) {
+    const base = path.basename(String(f.name)).replace(/\.pdf$/i, '');
+    let target = path.join(r.filePaths[0], `${base}.pdf`);
+    for (let n = 2; await fs.access(target).then(() => true, () => false); n++) target = path.join(r.filePaths[0], `${base} (${n}).pdf`);
+    await fs.writeFile(target, Buffer.from(f.data));
+  }
+  shell.openPath(r.filePaths[0]);
+  return true;
+});
+
 ipcMain.handle('toggle-fullscreen', () => win && win.setFullScreen(!win.isFullScreen()));
 
 // Single instance: a second "Open with" hands its file to the running window.

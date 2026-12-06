@@ -12,6 +12,7 @@ import { Sidebar } from './components/Sidebar';
 import { DocumentView, type TabReport } from './components/DocumentView';
 import { TabBar } from './components/TabBar';
 import { AnnotateBar } from './components/AnnotateBar';
+import { Organizer } from './components/Organizer';
 import { EmptyState, PasswordDialog, SearchBar, ShortcutsDialog, Toast } from './components/Panels';
 
 type Theme = 'light' | 'dark';
@@ -20,6 +21,14 @@ interface Tab {
   id: string;
   file: OpenedFile;
   restore?: Restore;
+  /** Pages were rearranged or merged and the result is not saved yet. */
+  edited?: boolean;
+}
+
+interface OrganizerJob {
+  kind: 'edit' | 'merge';
+  files: OpenedFile[];
+  tabId?: string;
 }
 
 const LAYOUTS: Layout[] = ['continuous', 'single', 'two', 'book'];
@@ -46,6 +55,8 @@ export default function App() {
   const handles = useRef<Record<string, { api: ViewerApi; container: HTMLDivElement | null }>>({});
   const statesRef = useRef(states);
   statesRef.current = states;
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
 
   const state = (activeId && states[activeId]) || emptyViewerState;
   const api = (activeId && handles.current[activeId]?.api) || noApi;
@@ -64,6 +75,7 @@ export default function App() {
   const [properties, setProperties] = useState(false);
   const [presenting, setPresenting] = useState(false);
   const [annotating, setAnnotating] = useState(false);
+  const [organizer, setOrganizer] = useState<OrganizerJob | null>(null);
   const activeFile = tabs.find((t) => t.id === activeId)?.file;
 
   useEffect(() => {
@@ -112,7 +124,8 @@ export default function App() {
   );
 
   const closeTab = useCallback((id: string, force = false) => {
-    if (!force && statesRef.current[id]?.modified && !confirm('This document has unsaved annotations. Close it anyway?')) return;
+    const unsaved = statesRef.current[id]?.modified || tabsRef.current.find((t) => t.id === id)?.edited;
+    if (!force && unsaved && !confirm('This document has unsaved annotations. Close it anyway?')) return;
     setTabs((list) => {
       const i = list.findIndex((t) => t.id === id);
       if (i < 0) return list;
@@ -129,8 +142,6 @@ export default function App() {
     setStates((s) => (s[id] === r.state ? s : { ...s, [id]: r.state }));
   }, []);
 
-  const tabsRef = useRef(tabs);
-  tabsRef.current = tabs;
   const onFail = useCallback(
     (id: string, error: string | null) => {
       const file = tabsRef.current.find((t) => t.id === id)?.file;
@@ -195,7 +206,7 @@ export default function App() {
   }, [api]);
 
   // Warn before closing the window with unsaved annotations.
-  const anyModified = Object.values(states).some((s) => s.modified);
+  const anyModified = Object.values(states).some((s) => s.modified) || tabs.some((t) => t.edited);
   useEffect(() => {
     if (!anyModified) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -224,11 +235,51 @@ export default function App() {
   const save = useCallback(async () => {
     try {
       const b = await api.fileBytes();
-      if (b && (await platform.saveFile(state.fileName || 'document.pdf', b))) api.markSaved();
+      if (b && (await platform.saveFile(state.fileName || 'document.pdf', b))) {
+        api.markSaved();
+        setTabs((list) => list.map((t) => (t.id === activeId ? { ...t, edited: false } : t)));
+      }
     } catch (e) {
       setNotice(`Could not save: ${(e as Error).message}`);
     }
-  }, [api, state.fileName]);
+  }, [api, state.fileName, activeId]);
+
+  // Page organiser: rearrange the open document, or merge several files.
+  const organize = useCallback(async () => {
+    if (!state.doc || !activeId) return;
+    try {
+      const data = await api.fileBytes();
+      if (!data) return;
+      if (annotating) api.setTool(0);
+      setAnnotating(false);
+      setSearch(false);
+      setOrganizer({ kind: 'edit', files: [{ name: state.fileName, data }], tabId: activeId });
+    } catch (e) {
+      setNotice(`Could not prepare the pages: ${(e as Error).message}`);
+    }
+  }, [state.doc, state.fileName, activeId, api, annotating]);
+
+  const merge = useCallback(async () => {
+    const picked = await platform.pickFiles();
+    if (picked.length) setOrganizer({ kind: 'merge', files: picked });
+  }, []);
+
+  const applyOrganizer = useCallback(
+    (bytes: Uint8Array) => {
+      const job = organizer;
+      setOrganizer(null);
+      if (!job) return;
+      if (job.kind === 'edit' && job.tabId) {
+        const name = job.files[0].name;
+        setTabs((list) => list.map((t) => (t.id === job.tabId ? { ...t, file: { name, data: bytes }, edited: true, restore: undefined } : t)));
+        return;
+      }
+      const id = `t${nextId++}`;
+      setTabs((list) => [...list, { id, file: { name: 'Merged.pdf', data: bytes }, edited: true }]);
+      setActiveId(id);
+    },
+    [organizer],
+  );
 
   // Desktop: the OS print dialog can't preview Electron windows, so show our
   // own preview first. Browsers already have a print preview of their own.
@@ -292,6 +343,7 @@ export default function App() {
   useEffect(() => {
     const desktop = platform.kind === 'desktop';
     const onKey = (e: KeyboardEvent) => {
+      if (organizer) return; // the organiser handles its own keys
       const mod = e.ctrlKey || e.metaKey;
       const typing = (e.target as Element | null)?.closest?.('input, textarea, [contenteditable]');
       const k = e.key.toLowerCase();
@@ -334,7 +386,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [has, api, openPicker, save, print, state.pages, state.hasSelection, activeId, cycleTab, closeDoc, presenting, present, stopPresenting, annotating, toggleAnnotate]);
+  }, [has, api, openPicker, save, print, state.pages, state.hasSelection, activeId, cycleTab, closeDoc, presenting, present, stopPresenting, annotating, toggleAnnotate, organizer]);
 
   // '?' should also work on the welcome screen.
   useEffect(() => {
@@ -345,7 +397,7 @@ export default function App() {
   }, [has]);
 
   const tabInfo = useMemo(
-    () => tabs.map((t) => ({ id: t.id, name: t.file.name, loading: !states[t.id]?.doc, modified: !!states[t.id]?.modified })),
+    () => tabs.map((t) => ({ id: t.id, name: t.file.name, loading: !states[t.id]?.doc, modified: !!states[t.id]?.modified || !!t.edited })),
     [tabs, states],
   );
 
@@ -377,6 +429,8 @@ export default function App() {
         onOpenRecent={openFromRecent}
         annotating={annotating}
         onAnnotate={toggleAnnotate}
+        onOrganize={organize}
+        onMerge={merge}
       />
       {tabs.length > 0 && (
         <TabBar tabs={tabInfo} activeId={activeId} onSelect={switchTab} onClose={closeTab} onOpen={openPicker} />
@@ -421,6 +475,7 @@ export default function App() {
               onOpenRecent={openFromRecent}
               onForget={forgetFile}
               onClearRecent={clearRecent}
+              onMerge={merge}
             />
           )}
           {has && (
@@ -442,6 +497,15 @@ export default function App() {
       {state.password && <PasswordDialog key={`${activeId}-${state.password.incorrect}`} req={state.password} />}
       {printing && state.doc && (
         <PrintPreview doc={state.doc} fileName={state.fileName} page={state.page} rotation={state.rotation} onClose={() => setPrinting(false)} />
+      )}
+      {organizer && (
+        <Organizer
+          files={organizer.files}
+          title={organizer.kind === 'merge' ? 'Merge PDFs' : `Organise pages · ${organizer.files[0].name}`}
+          applyLabel={organizer.kind === 'merge' ? 'Merge' : 'Apply changes'}
+          onApply={applyOrganizer}
+          onClose={() => setOrganizer(null)}
+        />
       )}
       {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
       {properties && state.doc && (

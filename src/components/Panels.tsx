@@ -72,9 +72,10 @@ interface EmptyProps {
   onOpenRecent(r: RecentFile): void;
   onForget(key: string): void;
   onClearRecent(): void;
+  onMerge(): void;
 }
 
-export function EmptyState({ onOpen, onSample, recent, onOpenRecent, onForget, onClearRecent }: EmptyProps) {
+export function EmptyState({ onOpen, onSample, recent, onOpenRecent, onForget, onClearRecent, onMerge }: EmptyProps) {
   return (
     <div className="empty">
       <div className="empty-bg">
@@ -97,7 +98,10 @@ export function EmptyState({ onOpen, onSample, recent, onOpenRecent, onForget, o
           </button>
         </div>
         <p className="hint">
-          or press <kbd>Ctrl</kbd> + <kbd>O</kbd>
+          or press <kbd>Ctrl</kbd> + <kbd>O</kbd> ·{' '}
+          <button className="link-btn" onClick={onMerge}>
+            Merge PDFs
+          </button>
         </p>
         {recent.length > 0 && (
           <section className="recent" aria-label="Recent files">

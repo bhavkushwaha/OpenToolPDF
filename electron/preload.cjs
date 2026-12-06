@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('openToolDesktop', {
   pickFiles: () => ipcRenderer.invoke('pick-files'),
   readFile: (file) => ipcRenderer.invoke('read-file', file),
   saveFile: (name, data) => ipcRenderer.invoke('save-file', name, data),
+  saveFiles: (files) => ipcRenderer.invoke('save-files', files),
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
   appInfo: () => ipcRenderer.invoke('app-info'),
   checkForUpdates: () => ipcRenderer.invoke('check-updates'),

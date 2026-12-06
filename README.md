@@ -25,6 +25,8 @@ Everything runs on your device. Files are never uploaded anywhere.
 - **Presentation mode** (<kbd>F5</kbd>): full screen, one page at a time, arrow keys or click to advance
 - **Document properties**: title, author, dates, PDF version and page size
 - **Annotate** (<kbd>E</kbd>): highlight text, add text boxes, draw freehand and place images, in any colour; undo and redo; saved into the PDF with "Save a copy"
+- **Organise pages**: drag pages to reorder, rotate, delete, insert blank pages or pages from other PDFs, extract a selection, or split a file into parts
+- **Merge PDFs** into one, choosing the page order first
 - **Smooth reading**: continuous scrolling, lazy rendering, crisp text at any zoom (10% to 2500%)
 - **Thumbnails and outline** sidebar to jump around long documents
 - **Find in document** with live highlighting, match case and whole word options
@@ -114,7 +116,7 @@ so adding a platform means implementing one small interface.
 - [x] Recent files, reopen at the last page, page layouts, presentation mode
 - [x] Highlights, text notes, drawing and images saved into the PDF
 - [ ] Form filling and signatures
-- [ ] Merge, split and reorder pages
+- [x] Merge, split and reorder pages
 
 ## Hosting the web app
 
