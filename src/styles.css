@@ -2115,3 +2115,15 @@ kbd {
 .org-canvas:not(.done) {
   height: 187px;
 }
+
+/* PDF.js puts its own small toolbars (colour, delete) on a selected highlight
+   or drawing. Buttons in this app inherit the font size, and inside the page
+   that size is huge, which pushed their icons out of place. */
+.pdfViewer .editToolbar,
+.pdfViewer .editToolbar button {
+  font-size: 12px;
+  line-height: normal;
+}
+.pdfViewer .editToolbar button::before {
+  vertical-align: top;
+}

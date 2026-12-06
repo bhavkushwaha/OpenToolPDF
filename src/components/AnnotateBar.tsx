@@ -50,7 +50,11 @@ export function AnnotateBar({ api, state, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tool]);
 
-  const pick = (mode: ToolMode) => api.setTool(tool === mode && mode !== Tool.none ? Tool.none : mode);
+  const pick = (mode: ToolMode) => {
+    // Pressing the image button again adds another picture.
+    if (mode === Tool.image && tool === Tool.image) return api.addImage();
+    api.setTool(tool === mode && mode !== Tool.none ? Tool.none : mode);
+  };
 
   const colors = tool === Tool.highlight ? HIGHLIGHTS : tool === Tool.text || tool === Tool.draw ? INKS : null;
   const color = tool === Tool.highlight ? highlight : ink;

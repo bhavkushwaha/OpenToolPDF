@@ -5,3 +5,4 @@ public/pdfjs/
 *.log
 .DS_Store
 Thumbs.db
+*.tsbuildinfo
