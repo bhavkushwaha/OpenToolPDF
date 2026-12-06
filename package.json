@@ -1,7 +1,7 @@
 {
   "name": "opentoolpdf",
   "productName": "OpenToolPDF",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "A fast, modern, open source PDF viewer for web and desktop (Android coming soon).",
   "license": "MIT",
   "author": "OpenToolPDF contributors",
@@ -93,6 +93,7 @@
   },
   "devDependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
+    "@tesseract.js-data/eng": "^1.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -104,6 +105,7 @@
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "wait-on": "^9.5.1"

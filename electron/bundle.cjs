@@ -14,7 +14,7 @@ const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.wasm': 'application/wasm',
   '.pdf': 'application/pdf', '.bcmap': 'application/octet-stream', '.pfb': 'application/octet-stream',
-  '.ttf': 'font/ttf', '.icc': 'application/octet-stream',
+  '.ttf': 'font/ttf', '.icc': 'application/octet-stream', '.gz': 'application/gzip',
 };
 async function bundleResponse(url) {
   const file = path.normalize(path.join(DIST, decodeURIComponent(new URL(url).pathname)));

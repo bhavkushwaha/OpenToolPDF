@@ -6,3 +6,4 @@ public/pdfjs/
 .DS_Store
 Thumbs.db
 *.tsbuildinfo
+public/ocr/

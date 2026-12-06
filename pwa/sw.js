@@ -4,7 +4,7 @@ const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;
 
 const APP_CACHE = `otp-app-${VERSION}`;
-const RUNTIME_CACHE = 'otp-runtime'; // PDF.js fonts, cmaps etc., cached as they are used
+const RUNTIME_CACHE = 'otp-runtime'; // PDF.js fonts, cmaps, OCR engine etc., cached as they are used
 const SHARE_CACHE = 'otp-share'; // PDFs shared to the app, waiting to be opened
 
 self.addEventListener('install', (event) => {
@@ -67,7 +67,7 @@ self.addEventListener('fetch', (event) => {
       const cached = await caches.match(request, { ignoreSearch: true, ignoreVary: true });
       if (cached) return cached;
       const response = await fetch(request);
-      if (response.ok && url.pathname.includes('/pdfjs/')) {
+      if (response.ok && (url.pathname.includes('/pdfjs/') || url.pathname.includes('/ocr/'))) {
         const copy = response.clone();
         caches.open(RUNTIME_CACHE).then((c) => c.put(request, copy));
       }
