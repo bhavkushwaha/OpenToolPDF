@@ -62,10 +62,10 @@ export function UpdateBanner({ u }: { u: ReturnType<typeof useUpdates> }) {
   if (s.state === 'downloading') {
     icon = <Download size={18} />;
     title = s.version ? `Downloading version ${s.version}` : 'Downloading update';
-    text = `${s.percent ?? 0}% · you can keep reading`;
+    text = s.percent === undefined ? 'You can keep reading' : `${s.percent}% · you can keep reading`;
   } else if (s.state === 'ready') {
     icon = <Sparkles size={18} />;
-    title = `Version ${s.version} is ready`;
+    title = s.version ? `Version ${s.version} is ready` : 'A new version is ready';
     text = 'Restart OpenToolPDF to finish updating. Otherwise it updates the next time you close it.';
     actions = (
       <>
@@ -97,7 +97,7 @@ export function UpdateBanner({ u }: { u: ReturnType<typeof useUpdates> }) {
       <div className="uc-body">
         <b>{title}</b>
         {text && <span>{text}</span>}
-        {s.state === 'downloading' && (
+        {s.state === 'downloading' && s.percent !== undefined && (
           <div className="uc-bar">
             <span style={{ width: `${s.percent ?? 0}%` }} />
           </div>

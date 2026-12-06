@@ -82,14 +82,14 @@ function createWindow() {
   });
 }
 
-ipcMain.handle('pick-file', async () => {
+ipcMain.handle('pick-files', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Open PDF',
-    properties: ['openFile'],
+    properties: ['openFile', 'multiSelections'],
     filters: [{ name: 'PDF documents', extensions: ['pdf'] }],
   });
-  if (r.canceled || !r.filePaths[0]) return null;
-  return readPdf(r.filePaths[0]);
+  if (r.canceled) return [];
+  return Promise.all(r.filePaths.map(readPdf));
 });
 
 ipcMain.handle('save-file', async (_e, name, data) => {

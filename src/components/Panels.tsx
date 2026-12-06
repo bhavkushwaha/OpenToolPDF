@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, FileText, FolderOpen, Lock, ShieldCheck, Sparkles, X, Zap, Search } from 'lucide-react';
 import type { FindOptions, PasswordRequest, ViewerApi, ViewerState } from '../pdf/useViewer';
+import { platform } from '../platform';
 import { Logo } from './Logo';
 
 /* ---------------------------------------------------------------- Search */
@@ -157,6 +158,13 @@ const SHORTCUTS: [string, string[]][] = [
   ['Rotate', ['R']],
   ['Full screen', ['F11']],
   ['Show shortcuts', ['?']],
+  // Browsers keep these keys for their own tabs, so only the desktop app has them.
+  ...(platform.kind === 'desktop'
+    ? ([
+        ['Next / previous tab', ['Ctrl', 'Tab / Shift + Tab']],
+        ['Close tab', ['Ctrl', 'W']],
+      ] as [string, string[]][])
+    : []),
 ];
 
 export function ShortcutsDialog({ onClose }: { onClose(): void }) {

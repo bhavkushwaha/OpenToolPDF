@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileUp } from 'lucide-react';
-import { useViewer } from './pdf/useViewer';
+import { emptyViewerState, type ViewerApi, type ViewerState } from './pdf/useViewer';
 import { printDocument } from './pdf/print';
-import { platform } from './platform';
+import { platform, type OpenedFile } from './platform';
 import { Toolbar } from './components/Toolbar';
 import { PrintPreview } from './components/PrintPreview';
 import { UpdateBanner, useUpdates } from './components/UpdateBanner';
 import { Sidebar } from './components/Sidebar';
+import { DocumentView, type TabReport } from './components/DocumentView';
+import { TabBar } from './components/TabBar';
 import { EmptyState, PasswordDialog, SearchBar, ShortcutsDialog, Toast } from './components/Panels';
 
 type Theme = 'light' | 'dark';
+
+interface Tab {
+  id: string;
+  file: OpenedFile;
+}
 
 function initialTheme(): Theme {
   const saved = localStorage.getItem('otp.theme');
@@ -17,8 +24,20 @@ function initialTheme(): Theme {
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+// Stand-in API for when no document is open: every call does nothing.
+const noApi = new Proxy({}, { get: () => () => undefined }) as ViewerApi;
+
+let nextId = 1;
+
 export default function App() {
-  const { state, containerRef, viewerDivRef, open, close, api } = useViewer();
+  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [states, setStates] = useState<Record<string, ViewerState>>({});
+  const handles = useRef<Record<string, { api: ViewerApi; container: HTMLDivElement | null }>>({});
+
+  const state = (activeId && states[activeId]) || emptyViewerState;
+  const api = (activeId && handles.current[activeId]?.api) || noApi;
+
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [night, setNight] = useState(() => localStorage.getItem('otp.night') === '1');
   const [sidebar, setSidebar] = useState(() => window.innerWidth > 900 && localStorage.getItem('otp.sidebar') !== '0');
@@ -32,19 +51,81 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('otp.theme', theme);
+    // Colours the phone's status bar and the installed app's title bar.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#16191f' : '#ffffff');
   }, [theme]);
   useEffect(() => localStorage.setItem('otp.night', night ? '1' : '0'), [night]);
   useEffect(() => localStorage.setItem('otp.sidebar', sidebar ? '1' : '0'), [sidebar]);
+  useEffect(() => {
+    document.title = state.fileName ? `${state.fileName} · OpenToolPDF` : 'OpenToolPDF';
+  }, [state.fileName]);
+
+  /** Opens a file in a new tab, or switches to it if it is already open. */
+  const openFile = useCallback((file: OpenedFile) => {
+    const id = `t${nextId++}`;
+    setTabs((list) => {
+      const same = list.find((t) => t.file.name === file.name && t.file.data.byteLength === file.data.byteLength);
+      if (same) {
+        setActiveId(same.id);
+        return list;
+      }
+      setActiveId(id);
+      return [...list, { id, file }];
+    });
+  }, []);
+
+  const closeTab = useCallback((id: string) => {
+    setTabs((list) => {
+      const i = list.findIndex((t) => t.id === id);
+      if (i < 0) return list;
+      const rest = list.filter((t) => t.id !== id);
+      setActiveId((cur) => (cur === id ? (rest[Math.min(i, rest.length - 1)]?.id ?? null) : cur));
+      return rest;
+    });
+    setStates(({ [id]: _gone, ...rest }) => rest);
+    delete handles.current[id];
+  }, []);
+
+  const onReport = useCallback((id: string, r: TabReport) => {
+    handles.current[id] = { api: r.api, container: r.container };
+    setStates((s) => (s[id] === r.state ? s : { ...s, [id]: r.state }));
+  }, []);
+
+  const onFail = useCallback(
+    (id: string, error: string | null) => {
+      closeTab(id);
+      if (error) setNotice(error);
+    },
+    [closeTab],
+  );
+
+  const switchTab = useCallback(
+    (id: string) => {
+      if (id === activeId) return;
+      if (search) api.closeFind();
+      setSearch(false);
+      setActiveId(id);
+    },
+    [activeId, search, api],
+  );
+
+  const cycleTab = useCallback(
+    (dir: 1 | -1) => {
+      if (tabs.length < 2) return;
+      const i = tabs.findIndex((t) => t.id === activeId);
+      switchTab(tabs[(i + dir + tabs.length) % tabs.length].id);
+    },
+    [tabs, activeId, switchTab],
+  );
 
   const openPicker = useCallback(async () => {
-    const f = await platform.pickFile();
-    if (f) open(f.name, f.data);
-  }, [open]);
+    (await platform.pickFiles()).forEach(openFile);
+  }, [openFile]);
 
   const openSample = useCallback(async () => {
     const res = await fetch(new URL('./sample.pdf', document.baseURI));
-    open('Welcome to OpenToolPDF.pdf', new Uint8Array(await res.arrayBuffer()));
-  }, [open]);
+    openFile({ name: 'Welcome to OpenToolPDF.pdf', data: new Uint8Array(await res.arrayBuffer()) });
+  }, [openFile]);
 
   const save = useCallback(async () => {
     const b = api.bytes();
@@ -67,13 +148,13 @@ export default function App() {
 
   const closeDoc = useCallback(() => {
     setSearch(false);
-    close();
-  }, [close]);
+    if (activeId) closeTab(activeId);
+  }, [activeId, closeTab]);
 
   // Files handed over by the OS ("Open with", double click, share sheet).
-  useEffect(() => platform.onExternalFile((f) => open(f.name, f.data)), [open]);
+  useEffect(() => platform.onExternalFile(openFile), [openFile]);
 
-  // Drag and drop anywhere.
+  // Drag and drop anywhere. Several PDFs open in several tabs.
   useEffect(() => {
     let depth = 0;
     const isFile = (e: DragEvent) => e.dataTransfer?.types.includes('Files');
@@ -92,9 +173,10 @@ export default function App() {
       e.preventDefault();
       depth = 0;
       setDrag(false);
-      const f = [...(e.dataTransfer?.files ?? [])].find((x) => x.type === 'application/pdf' || /\.pdf$/i.test(x.name));
-      if (f) open(f.name, new Uint8Array(await f.arrayBuffer()));
-      else if (e.dataTransfer?.files.length) setNotice('That does not look like a PDF file.');
+      const all = [...(e.dataTransfer?.files ?? [])];
+      const pdfs = all.filter((x) => x.type === 'application/pdf' || /\.pdf$/i.test(x.name));
+      for (const f of pdfs) openFile({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
+      if (!pdfs.length && all.length) setNotice('That does not look like a PDF file.');
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', over);
@@ -106,16 +188,20 @@ export default function App() {
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('drop', drop);
     };
-  }, [open]);
+  }, [openFile]);
 
   // Keyboard shortcuts.
   useEffect(() => {
+    const desktop = platform.kind === 'desktop';
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
       const typing = (e.target as Element | null)?.closest?.('input, textarea, [contenteditable]');
       const k = e.key.toLowerCase();
       if (mod && k === 'o') return e.preventDefault(), openPicker();
       if (e.key === 'F11') return e.preventDefault(), platform.toggleFullscreen();
+      // Browsers keep Ctrl+Tab and Ctrl+W for their own tabs.
+      if (desktop && mod && e.key === 'Tab') return e.preventDefault(), cycleTab(e.shiftKey ? -1 : 1);
+      if (desktop && mod && k === 'w') return e.preventDefault(), closeDoc();
       if (!has) return;
       if (mod && k === 'f') return e.preventDefault(), setSearch(true);
       if (mod && k === 's') return e.preventDefault(), save();
@@ -130,14 +216,14 @@ export default function App() {
       if (e.key === 'Home') return e.preventDefault(), api.goTo(1);
       if (e.key === 'End') return e.preventDefault(), api.goTo(state.pages);
       // Arrow keys page only when the page fits horizontally.
-      const c = containerRef.current;
+      const c = activeId ? handles.current[activeId]?.container : null;
       const noHScroll = c ? c.scrollWidth <= c.clientWidth : true;
       if (noHScroll && e.key === 'ArrowRight') return e.preventDefault(), api.next();
       if (noHScroll && e.key === 'ArrowLeft') return e.preventDefault(), api.prev();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [has, api, openPicker, save, print, state.pages, containerRef]);
+  }, [has, api, openPicker, save, print, state.pages, activeId, cycleTab, closeDoc]);
 
   // '?' should also work on the welcome screen.
   useEffect(() => {
@@ -147,26 +233,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', k);
   }, [has]);
 
-  // Ctrl + wheel zooms around the pointer; pinch on trackpads too.
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    let acc = 0;
-    const wheel = (e: WheelEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      e.preventDefault();
-      acc += -e.deltaY;
-      const steps = Math.trunc(acc / 60);
-      if (!steps) return;
-      acc -= steps * 60;
-      api.zoomSteps(steps, [e.clientX, e.clientY]);
-    };
-    el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
-  }, [api, containerRef]);
+  const tabInfo = useMemo(
+    () => tabs.map((t) => ({ id: t.id, name: t.file.name, loading: !states[t.id]?.doc })),
+    [tabs, states],
+  );
 
   return (
-    <div className={`app ${has ? 'has-doc' : ''} ${night ? 'night' : ''}`}>
+    <div className={`app ${has ? 'has-doc' : ''} ${tabs.length ? 'has-tabs' : ''} ${night ? 'night' : ''}`}>
       <Toolbar
         state={state}
         api={api}
@@ -186,12 +259,16 @@ export default function App() {
         onClose={closeDoc}
         onCheckUpdates={updates.supported ? updates.check : undefined}
       />
+      {tabs.length > 0 && (
+        <TabBar tabs={tabInfo} activeId={activeId} onSelect={switchTab} onClose={closeTab} onOpen={openPicker} />
+      )}
       <div className="body">
-        {has && <Sidebar doc={state.doc!} page={state.page} rotation={state.rotation} api={api} open={sidebar} />}
+        {has && <Sidebar key={activeId} doc={state.doc!} page={state.page} rotation={state.rotation} api={api} open={sidebar} />}
         {has && sidebar && <div className="sidebar-scrim" onClick={() => setSidebar(false)} />}
         <main className="stage">
           {search && has && (
             <SearchBar
+              key={activeId}
               api={api}
               state={state}
               onClose={() => {
@@ -200,10 +277,10 @@ export default function App() {
               }}
             />
           )}
-          <div ref={containerRef} className="viewer-container" tabIndex={-1} hidden={!has}>
-            <div ref={viewerDivRef} className="pdfViewer" />
-          </div>
-          {!has && <EmptyState onOpen={openPicker} onSample={openSample} />}
+          {tabs.map((t) => (
+            <DocumentView key={t.id} id={t.id} file={t.file} active={t.id === activeId} onReport={onReport} onFail={onFail} />
+          ))}
+          {!tabs.length && <EmptyState onOpen={openPicker} onSample={openSample} />}
           {has && (
             <div className="page-pill" aria-live="polite">
               Page {state.page} of {state.pages}
@@ -216,11 +293,11 @@ export default function App() {
           <div className="drop-box">
             <FileUp size={40} strokeWidth={1.5} />
             <b>Drop to open</b>
-            <span>Release your PDF anywhere</span>
+            <span>Release one or more PDFs anywhere</span>
           </div>
         </div>
       )}
-      {state.password && <PasswordDialog key={String(state.password.incorrect)} req={state.password} />}
+      {state.password && <PasswordDialog key={`${activeId}-${state.password.incorrect}`} req={state.password} />}
       {printing && state.doc && (
         <PrintPreview doc={state.doc} fileName={state.fileName} page={state.page} rotation={state.rotation} onClose={() => setPrinting(false)} />
       )}
