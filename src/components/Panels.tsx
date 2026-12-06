@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, FileText, FolderOpen, Lock, ShieldCheck, Sparkles, X, Zap, Search } from 'lucide-react';
+import type { FindOptions, PasswordRequest, ViewerApi, ViewerState } from '../pdf/useViewer';
+import { Logo } from './Logo';
+
+/* ---------------------------------------------------------------- Search */
+
+export function SearchBar({ api, state, onClose }: { api: ViewerApi; state: ViewerState; onClose(): void }) {
+  const [q, setQ] = useState('');
+  const [opts, setOpts] = useState<FindOptions>({ caseSensitive: false, entireWord: false });
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    if (q) api.find(q, opts);
+    else api.closeFind();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, opts]);
+
+  const { current, total } = state.matches;
+  return (
+    <div className="searchbar" role="search">
+      <Search size={16} className="sb-icon" />
+      <input
+        ref={input}
+        value={q}
+        placeholder="Find in document"
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && q) api.find(q, opts, 'again', e.shiftKey);
+          if (e.key === 'Escape') onClose();
+        }}
+        aria-label="Find in document"
+      />
+      <span className="sb-count">{q ? (state.findPending && !total ? '…' : total ? `${current} of ${total}` : 'No results') : ''}</span>
+      <button className={`chip ${opts.caseSensitive ? 'on' : ''}`} onClick={() => setOpts((o) => ({ ...o, caseSensitive: !o.caseSensitive }))} title="Match case">
+        Aa
+      </button>
+      <button className={`chip ${opts.entireWord ? 'on' : ''}`} onClick={() => setOpts((o) => ({ ...o, entireWord: !o.entireWord }))} title="Whole words">
+        <u>ab</u>
+      </button>
+      <span className="sb-sep" />
+      <button className="icon-btn sm" aria-label="Previous match" disabled={!total} onClick={() => api.find(q, opts, 'again', true)}>
+        <ChevronUp size={16} />
+      </button>
+      <button className="icon-btn sm" aria-label="Next match" disabled={!total} onClick={() => api.find(q, opts, 'again')}>
+        <ChevronDown size={16} />
+      </button>
+      <button className="icon-btn sm" aria-label="Close search" onClick={onClose}>
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------- Welcome */
+
+export function EmptyState({ onOpen, onSample }: { onOpen(): void; onSample(): void }) {
+  return (
+    <div className="empty">
+      <div className="empty-bg">
+        <div className="empty-glow" />
+      </div>
+      <div className="empty-card">
+        <div className="empty-logo">
+          <Logo size={72} />
+        </div>
+        <h1>
+          Read PDFs, <span className="grad">beautifully.</span>
+        </h1>
+        <p className="lede">A fast, private, open source PDF viewer. Drop a file anywhere on this window, or pick one to get started.</p>
+        <div className="empty-actions">
+          <button className="btn primary lg" onClick={onOpen}>
+            <FolderOpen size={18} /> Open a PDF
+          </button>
+          <button className="btn ghost lg" onClick={onSample}>
+            <FileText size={18} /> Try a sample
+          </button>
+        </div>
+        <p className="hint">
+          or press <kbd>Ctrl</kbd> + <kbd>O</kbd>
+        </p>
+        <ul className="features">
+          <li>
+            <ShieldCheck size={18} />
+            <div>
+              <b>Private</b>
+              <span>Files never leave your device</span>
+            </div>
+          </li>
+          <li>
+            <Zap size={18} />
+            <div>
+              <b>Fast</b>
+              <span>Powered by Mozilla PDF.js</span>
+            </div>
+          </li>
+          <li>
+            <Sparkles size={18} />
+            <div>
+              <b>Free forever</b>
+              <span>MIT licensed, open source</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+      <footer className="empty-foot">
+        OpenToolPDF v0.1 · part of the OpenTools family
+      </footer>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------- Dialogs */
+
+export function PasswordDialog({ req }: { req: PasswordRequest }) {
+  const [pw, setPw] = useState('');
+  return (
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && req.cancel()}>
+      <form
+        className="modal"
+        onSubmit={(e) => {
+          e.preventDefault();
+          req.submit(pw);
+        }}
+      >
+        <div className="modal-icon">
+          <Lock size={22} />
+        </div>
+        <h2>Password required</h2>
+        <p>{req.incorrect ? 'That password was not right. Please try again.' : 'This document is protected. Enter its password to open it.'}</p>
+        <input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password" aria-label="Password" className={req.incorrect ? 'bad' : ''} />
+        <div className="modal-actions">
+          <button type="button" className="btn ghost" onClick={req.cancel}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary" disabled={!pw}>
+            Unlock
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+const SHORTCUTS: [string, string[]][] = [
+  ['Open a file', ['Ctrl', 'O']],
+  ['Save a copy', ['Ctrl', 'S']],
+  ['Print', ['Ctrl', 'P']],
+  ['Find in document', ['Ctrl', 'F']],
+  ['Next / previous match', ['Enter', 'Shift + Enter']],
+  ['Zoom in / out', ['Ctrl', '+ / −']],
+  ['Zoom with the mouse', ['Ctrl', 'Wheel']],
+  ['Fit to width', ['Ctrl', '0']],
+  ['Next / previous page', ['→', '←']],
+  ['First / last page', ['Home', 'End']],
+  ['Toggle sidebar', ['Ctrl', 'B']],
+  ['Rotate', ['R']],
+  ['Full screen', ['F11']],
+  ['Show shortcuts', ['?']],
+];
+
+export function ShortcutsDialog({ onClose }: { onClose(): void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal wide" role="dialog" aria-label="Keyboard shortcuts">
+        <div className="modal-head">
+          <h2>Keyboard shortcuts</h2>
+          <button className="icon-btn sm" onClick={onClose} aria-label="Close">
+            <X size={16} />
+          </button>
+        </div>
+        <ul className="shortcuts">
+          {SHORTCUTS.map(([label, keys]) => (
+            <li key={label}>
+              <span>{label}</span>
+              <span>
+                {keys.map((k) => (
+                  <kbd key={k}>{k}</kbd>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+export function Toast({ message, onClose }: { message: string; onClose(): void }) {
+  useEffect(() => {
+    const t = setTimeout(onClose, 6000);
+    return () => clearTimeout(t);
+  }, [message, onClose]);
+  return (
+    <div className="toast" role="alert">
+      <span>{message}</span>
+      <button className="icon-btn sm" onClick={onClose} aria-label="Dismiss">
+        <X size={14} />
+      </button>
+    </div>
+  );
+}

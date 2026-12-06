@@ -1,0 +1,279 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Ellipsis,
+  FolderOpen,
+  Keyboard,
+  Maximize,
+  Minus,
+  Moon,
+  PanelLeft,
+  Plus,
+  Printer,
+  RotateCw,
+  Search,
+  Sun,
+  X,
+  Contrast,
+} from 'lucide-react';
+import type { ViewerApi, ViewerState } from '../pdf/useViewer';
+import { Logo } from './Logo';
+
+interface Props {
+  state: ViewerState;
+  api: ViewerApi;
+  sidebarOpen: boolean;
+  onToggleSidebar(): void;
+  onSearch(): void;
+  searchOpen: boolean;
+  theme: 'light' | 'dark';
+  onToggleTheme(): void;
+  nightPages: boolean;
+  onToggleNight(): void;
+  onOpen(): void;
+  onSave(): void;
+  onPrint(): void;
+  onFullscreen(): void;
+  onShortcuts(): void;
+  onClose(): void;
+}
+
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+
+export function Toolbar(p: Props) {
+  const { state, api } = p;
+  const has = !!state.doc;
+  const [pageText, setPageText] = useState(String(state.page));
+  useEffect(() => setPageText(String(state.page)), [state.page]);
+
+  const commitPage = () => {
+    const n = parseInt(pageText, 10);
+    if (Number.isFinite(n)) api.goTo(n);
+    else setPageText(String(state.page));
+  };
+
+  return (
+    <header className="toolbar">
+      <div className="tb-left">
+        {has && (
+          <IconBtn label="Toggle sidebar (Ctrl+B)" onClick={p.onToggleSidebar} active={p.sidebarOpen}>
+            <PanelLeft size={18} />
+          </IconBtn>
+        )}
+        <div className="brand" title={state.fileName || 'OpenToolPDF'}>
+          <Logo size={26} />
+          {has ? (
+            <span className="file-name">{state.fileName}</span>
+          ) : (
+            <span className="wordmark">
+              OpenTool<b>PDF</b>
+            </span>
+          )}
+        </div>
+        {has && (
+          <IconBtn label="Close document" onClick={p.onClose} className="hide-sm">
+            <X size={16} />
+          </IconBtn>
+        )}
+      </div>
+
+      {!has && <div />}
+      {has && (
+        <div className="tb-center">
+          <div className="group">
+            <IconBtn label="Previous page" onClick={api.prev} disabled={state.page <= 1}>
+              <ChevronLeft size={18} />
+            </IconBtn>
+            <label className="page-box">
+              <input
+                aria-label="Page number"
+                value={pageText}
+                inputMode="numeric"
+                onChange={(e) => setPageText(e.target.value.replace(/\D/g, ''))}
+                onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget.blur(), commitPage())}
+                onBlur={commitPage}
+                onFocus={(e) => e.currentTarget.select()}
+                style={{ width: `${Math.max(2, String(state.pages).length) + 0.5}ch` }}
+              />
+              <span className="of">/ {state.pages}</span>
+            </label>
+            <IconBtn label="Next page" onClick={api.next} disabled={state.page >= state.pages}>
+              <ChevronRight size={18} />
+            </IconBtn>
+          </div>
+
+          <div className="group hide-xs">
+            <IconBtn label="Zoom out (Ctrl+-)" onClick={() => api.zoomOut()}>
+              <Minus size={16} />
+            </IconBtn>
+            <Menu
+              trigger={(toggle) => (
+                <button className="zoom-btn" onClick={toggle} aria-label="Zoom level">
+                  {Math.round(state.scale * 100)}%<ChevronDown size={14} />
+                </button>
+              )}
+            >
+              {(close) => (
+                <>
+                  <MenuItem onClick={() => (api.setScale('page-width'), close())} checked={state.scaleValue === 'page-width'}>
+                    Fit to width
+                  </MenuItem>
+                  <MenuItem onClick={() => (api.setScale('page-fit'), close())} checked={state.scaleValue === 'page-fit'}>
+                    Fit to page
+                  </MenuItem>
+                  <MenuItem onClick={() => (api.setScale('auto'), close())} checked={state.scaleValue === 'auto'}>
+                    Automatic
+                  </MenuItem>
+                  <div className="menu-sep" />
+                  {ZOOMS.map((z) => (
+                    <MenuItem key={z} onClick={() => (api.setScale(String(z)), close())} checked={state.scaleValue === String(z)}>
+                      {z * 100}%
+                    </MenuItem>
+                  ))}
+                </>
+              )}
+            </Menu>
+            <IconBtn label="Zoom in (Ctrl++)" onClick={() => api.zoomIn()}>
+              <Plus size={16} />
+            </IconBtn>
+          </div>
+        </div>
+      )}
+
+      <div className="tb-right">
+        {has && (
+          <>
+            <IconBtn label="Find (Ctrl+F)" onClick={p.onSearch} active={p.searchOpen}>
+              <Search size={18} />
+            </IconBtn>
+            <IconBtn label="Rotate (R)" onClick={() => api.rotate(90)} className="hide-sm">
+              <RotateCw size={18} />
+            </IconBtn>
+            <IconBtn label={p.nightPages ? 'Normal pages' : 'Night pages'} onClick={p.onToggleNight} active={p.nightPages} className="hide-sm">
+              <Contrast size={18} />
+            </IconBtn>
+          </>
+        )}
+        <IconBtn label={p.theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={p.onToggleTheme}>
+          {p.theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </IconBtn>
+        {has && (
+          <button className="btn primary hide-sm" onClick={p.onOpen}>
+            <FolderOpen size={16} /> Open
+          </button>
+        )}
+        <Menu
+          align="right"
+          trigger={(toggle) => (
+            <IconBtn label="More" onClick={toggle}>
+              <Ellipsis size={18} />
+            </IconBtn>
+          )}
+        >
+          {(close) => (
+            <>
+              <MenuItem icon={<FolderOpen size={16} />} hint="Ctrl+O" onClick={() => (close(), p.onOpen())}>
+                Open file…
+              </MenuItem>
+              {has && (
+                <>
+                  <MenuItem icon={<Download size={16} />} hint="Ctrl+S" onClick={() => (close(), p.onSave())}>
+                    Save a copy
+                  </MenuItem>
+                  <MenuItem icon={<Printer size={16} />} hint="Ctrl+P" onClick={() => (close(), p.onPrint())}>
+                    Print
+                  </MenuItem>
+                  <div className="menu-sep" />
+                  <MenuItem icon={<RotateCw size={16} />} hint="R" onClick={() => (close(), api.rotate(90))}>
+                    Rotate clockwise
+                  </MenuItem>
+                  <MenuItem icon={<Contrast size={16} />} onClick={() => (close(), p.onToggleNight())} checked={p.nightPages}>
+                    Night pages
+                  </MenuItem>
+                </>
+              )}
+              <MenuItem icon={<Maximize size={16} />} hint="F11" onClick={() => (close(), p.onFullscreen())}>
+                Full screen
+              </MenuItem>
+              <div className="menu-sep" />
+              <MenuItem icon={<Keyboard size={16} />} hint="?" onClick={() => (close(), p.onShortcuts())}>
+                Keyboard shortcuts
+              </MenuItem>
+              {has && (
+                <MenuItem icon={<X size={16} />} onClick={() => (close(), p.onClose())}>
+                  Close document
+                </MenuItem>
+              )}
+            </>
+          )}
+        </Menu>
+      </div>
+      {state.loading && <div className="load-bar" style={{ ['--p' as string]: state.progress || 0.15 }} />}
+    </header>
+  );
+}
+
+export function IconBtn({
+  label,
+  children,
+  onClick,
+  active,
+  disabled,
+  className = '',
+}: {
+  label: string;
+  children: ReactNode;
+  onClick?(): void;
+  active?: boolean;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button className={`icon-btn ${active ? 'active' : ''} ${className}`} onClick={onClick} disabled={disabled} aria-label={label} data-tip={label}>
+      {children}
+    </button>
+  );
+}
+
+function Menu({
+  trigger,
+  children,
+  align = 'center',
+}: {
+  trigger(toggle: () => void): ReactNode;
+  children(close: () => void): ReactNode;
+  align?: 'center' | 'right';
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: Event) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', off);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', off);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  return (
+    <div className="menu-wrap" ref={ref}>
+      {trigger(() => setOpen((o) => !o))}
+      {open && <div className={`menu ${align}`}>{children(() => setOpen(false))}</div>}
+    </div>
+  );
+}
+
+function MenuItem({ children, onClick, icon, hint, checked }: { children: ReactNode; onClick(): void; icon?: ReactNode; hint?: string; checked?: boolean }) {
+  return (
+    <button className={`menu-item ${checked ? 'checked' : ''}`} onClick={onClick} role="menuitem">
+      <span className="mi-icon">{icon ?? (checked ? <span className="dot" /> : null)}</span>
+      <span className="mi-label">{children}</span>
+      {hint && <kbd>{hint}</kbd>}
+    </button>
+  );
+}
