@@ -35,6 +35,13 @@ Everything runs on your device. Files are never uploaded anywhere.
 | --- | --- | --- |
 | ![Welcome screen](docs/screenshots/welcome-dark.png) | ![Search](docs/screenshots/search-light.png) | ![Night pages](docs/screenshots/night-dark.png) |
 
+## Install
+
+Download **OpenToolPDF-Setup-x.y.z.exe** from the [latest release](https://github.com/bhavkushwaha/OpenToolPDF/releases/latest) and run it.
+The app updates itself whenever a new version is released.
+
+> The installer isn't code signed yet, so Windows may show "Windows protected your PC". Click **More info → Run anyway**.
+
 ## Getting started
 
 You need [Node.js](https://nodejs.org) 22 or newer.
@@ -50,7 +57,7 @@ npm run desktop:dev  # desktop app with live reload
 ```bash
 npm run build        # production web build in dist/ (host it on any static server)
 npm run desktop      # build and launch the desktop app
-npm run dist         # desktop installers in release/ (Windows .exe, macOS .dmg, Linux AppImage/.deb)
+npm run dist         # Windows installer in release/ (not published)
 ```
 
 ## How it is built
@@ -79,11 +86,16 @@ so adding a platform means implementing one small interface.
 ## Roadmap
 
 - [x] Web and desktop viewer
+- [x] Windows installer with automatic updates
 - [ ] Android app (Capacitor)
 - [ ] Recent files
 - [ ] Two page (book) layout
 - [ ] Highlights, notes and form filling
 - [ ] Merge, split and reorder pages
+
+## Releases
+
+See [docs/RELEASING.md](docs/RELEASING.md) for how versions, branches, pull requests and releases work.
 
 ## Contributing
 
