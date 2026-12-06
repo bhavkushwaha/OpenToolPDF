@@ -1,7 +1,7 @@
 {
   "name": "opentoolpdf",
   "productName": "OpenToolPDF",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A fast, modern, open source PDF viewer for web and desktop (Android coming soon).",
   "license": "MIT",
   "author": "OpenToolPDF contributors",
@@ -17,16 +17,19 @@
     "sample": "node scripts/make-sample.mjs",
     "desktop": "npm run build && electron .",
     "desktop:dev": "concurrently -k \"vite --port 5173 --strictPort\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
-    "dist": "npm run build && electron-builder"
+    "dist": "npm run build && electron-builder --win --publish never",
+    "release": "npm run build && electron-builder --win --publish always"
   },
   "build": {
     "appId": "org.opentools.opentoolpdf",
     "productName": "OpenToolPDF",
+    "copyright": "Copyright (c) 2026 OpenToolPDF contributors",
     "directories": {
-      "output": "release"
+      "output": "release/${version}"
     },
     "files": [
       "dist/**",
+      "!**/*.map",
       "electron/**",
       "package.json"
     ],
@@ -37,12 +40,34 @@
         "role": "Viewer"
       }
     ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "bhavkushwaha",
+        "repo": "OpenToolPDF",
+        "releaseType": "release",
+        "vPrefixedTagName": false
+      }
+    ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
-      "icon": "public/icon.png"
+      "icon": "public/icon.png",
+      "artifactName": "OpenToolPDF-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "OpenToolPDF"
     },
     "mac": {
       "target": [
@@ -53,18 +78,18 @@
     },
     "linux": {
       "target": [
-        "AppImage",
-        "deb"
+        "AppImage"
       ],
       "icon": "public/icon.png",
       "category": "Office"
-    }
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "maximum"
   },
   "dependencies": {
-    "lucide-react": "^1.88.0",
-    "pdfjs-dist": "^6.5.438",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
@@ -74,7 +99,11 @@
     "cross-env": "^10.1.0",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
+    "lucide-react": "^1.88.0",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "wait-on": "^9.5.1"

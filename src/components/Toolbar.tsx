@@ -18,6 +18,7 @@ import {
   Sun,
   X,
   Contrast,
+  RefreshCw,
 } from 'lucide-react';
 import type { ViewerApi, ViewerState } from '../pdf/useViewer';
 import { Logo } from './Logo';
@@ -39,6 +40,7 @@ interface Props {
   onFullscreen(): void;
   onShortcuts(): void;
   onClose(): void;
+  onCheckUpdates?(): void;
 }
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
@@ -202,11 +204,17 @@ export function Toolbar(p: Props) {
               <MenuItem icon={<Keyboard size={16} />} hint="?" onClick={() => (close(), p.onShortcuts())}>
                 Keyboard shortcuts
               </MenuItem>
+              {p.onCheckUpdates && (
+                <MenuItem icon={<RefreshCw size={16} />} onClick={() => (close(), p.onCheckUpdates!())}>
+                  Check for updates
+                </MenuItem>
+              )}
               {has && (
                 <MenuItem icon={<X size={16} />} onClick={() => (close(), p.onClose())}>
                   Close document
                 </MenuItem>
               )}
+              <div className="menu-version">OpenToolPDF {__APP_VERSION__}</div>
             </>
           )}
         </Menu>

@@ -5,6 +5,7 @@ import { printDocument } from './pdf/print';
 import { platform } from './platform';
 import { Toolbar } from './components/Toolbar';
 import { PrintPreview } from './components/PrintPreview';
+import { UpdateBanner, useUpdates } from './components/UpdateBanner';
 import { Sidebar } from './components/Sidebar';
 import { EmptyState, PasswordDialog, SearchBar, ShortcutsDialog, Toast } from './components/Panels';
 
@@ -26,6 +27,7 @@ export default function App() {
   const [drag, setDrag] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const has = !!state.doc;
+  const updates = useUpdates();
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -182,6 +184,7 @@ export default function App() {
         onFullscreen={() => platform.toggleFullscreen()}
         onShortcuts={() => setShortcuts(true)}
         onClose={closeDoc}
+        onCheckUpdates={updates.supported ? updates.check : undefined}
       />
       <div className="body">
         {has && <Sidebar doc={state.doc!} page={state.page} rotation={state.rotation} api={api} open={sidebar} />}
@@ -231,6 +234,7 @@ export default function App() {
           }}
         />
       )}
+      <UpdateBanner u={updates} />
       <div id="print-root" />
     </div>
   );
