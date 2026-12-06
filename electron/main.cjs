@@ -1,11 +1,12 @@
 // OpenToolPDF desktop shell (Electron). The UI is the same web build that
 // runs in the browser; this file only adds native file dialogs, OS "Open
 // with" support and a frameless-feeling window.
-const { app, BrowserWindow, dialog, ipcMain, shell, nativeTheme, protocol } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 
 const { registerScheme, serveBundle } = require('./bundle.cjs');
+const { setupUpdates } = require('./updater.cjs');
 
 registerScheme();
 
@@ -34,7 +35,7 @@ function createWindow() {
     minWidth: 420,
     minHeight: 480,
     title: 'OpenToolPDF',
-    icon: path.join(__dirname, '..', 'public', 'icon.png'),
+    icon: path.join(__dirname, '..', 'dist', 'icon.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e1014' : '#f5f3f0',
     autoHideMenuBar: true,
     show: false,
@@ -113,6 +114,7 @@ if (!app.requestSingleInstanceLock()) {
     serveBundle();
     pending.push(...process.argv.slice(1).filter(isPdf));
     createWindow();
+    setupUpdates(() => win);
     app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
   });
   app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());

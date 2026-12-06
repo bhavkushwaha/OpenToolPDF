@@ -104,7 +104,7 @@ export function EmptyState({ onOpen, onSample }: { onOpen(): void; onSample(): v
         </ul>
       </div>
       <footer className="empty-foot">
-        OpenToolPDF v0.1 · part of the OpenTools family
+        OpenToolPDF v{__APP_VERSION__} · part of the OpenTools family
       </footer>
     </div>
   );

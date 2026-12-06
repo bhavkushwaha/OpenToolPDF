@@ -10,6 +10,22 @@ export interface OpenedFile {
   data: Uint8Array;
 }
 
+export type UpdateStatus =
+  | { state: 'checking' }
+  | { state: 'downloading'; version?: string; percent?: number }
+  | { state: 'ready'; version: string }
+  | { state: 'latest'; version: string }
+  | { state: 'error'; message: string }
+  | { state: 'unsupported' };
+
+/** Self-updating support, only where the app is installed (desktop). */
+export interface Updates {
+  info(): Promise<{ version: string; canUpdate: boolean }>;
+  check(): Promise<void>;
+  install(): Promise<void>;
+  onStatus(cb: (s: UpdateStatus) => void): () => void;
+}
+
 export interface Platform {
   kind: 'web' | 'desktop' | 'mobile';
   /** Show a native "open" dialog. Returns null if the user cancelled. */
@@ -19,6 +35,7 @@ export interface Platform {
   /** Files handed to the app by the OS (double-click, "Open with", share sheet). */
   onExternalFile(cb: (file: OpenedFile) => void): () => void;
   toggleFullscreen(): Promise<void>;
+  updates?: Updates;
 }
 
 interface DesktopBridge {
@@ -26,6 +43,10 @@ interface DesktopBridge {
   saveFile(name: string, data: Uint8Array): Promise<void>;
   onOpenFile(cb: (f: { name: string; data: Uint8Array }) => void): () => void;
   toggleFullscreen(): Promise<void>;
+  appInfo(): Promise<{ version: string; canUpdate: boolean }>;
+  checkForUpdates(): Promise<void>;
+  installUpdate(): Promise<void>;
+  onUpdateStatus(cb: (s: UpdateStatus) => void): () => void;
 }
 
 declare global {
@@ -84,6 +105,12 @@ function desktop(bridge: DesktopBridge): Platform {
     saveFile: (n, d) => bridge.saveFile(n, d),
     onExternalFile: (cb) => bridge.onOpenFile(cb),
     toggleFullscreen: () => bridge.toggleFullscreen(),
+    updates: {
+      info: () => bridge.appInfo(),
+      check: () => bridge.checkForUpdates(),
+      install: () => bridge.installUpdate(),
+      onStatus: (cb) => bridge.onUpdateStatus(cb),
+    },
   };
 }
 
