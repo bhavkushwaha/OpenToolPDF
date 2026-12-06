@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { ChevronRight, LayoutGrid, ListTree } from 'lucide-react';
 import type { ViewerApi } from '../pdf/useViewer';
+import { usePageCanvas } from '../pdf/usePageCanvas';
 
 interface Props {
   doc: PDFDocumentProxy;
@@ -63,45 +64,7 @@ function Thumbnails({ doc, page, rotation, api }: Omit<Props, 'open'>) {
 }
 
 function Thumb({ doc, n, ratio, rotation, active, onClick }: { doc: PDFDocumentProxy; n: number; ratio: number; rotation: number; active: boolean; onClick(): void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [done, setDone] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current!;
-    let cancelled = false;
-    let task: { cancel(): void } | null = null;
-    const io = new IntersectionObserver(
-      async ([entry]) => {
-        if (!entry.isIntersecting) return;
-        io.disconnect();
-        const p = await doc.getPage(n);
-        if (cancelled) return;
-        const rot = (p.rotate + rotation) % 360;
-        const base = p.getViewport({ scale: 1, rotation: rot });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const vp = p.getViewport({ scale: (150 / base.width) * dpr, rotation: rot });
-        const c = canvasRef.current!;
-        c.width = Math.floor(vp.width);
-        c.height = Math.floor(vp.height);
-        const t = p.render({ canvas: c, viewport: vp });
-        task = t;
-        try {
-          await t.promise;
-          if (!cancelled) setDone(true);
-        } catch {
-          /* cancelled */
-        }
-      },
-      { root: el.closest('.thumbs'), rootMargin: '400px 0px' },
-    );
-    io.observe(el);
-    return () => {
-      cancelled = true;
-      io.disconnect();
-      task?.cancel();
-    };
-  }, [doc, n, rotation]);
+  const { ref, canvasRef, done } = usePageCanvas<HTMLButtonElement>(doc, n, rotation, 150, '.thumbs');
 
   return (
     <button ref={ref} data-page={n} className={`thumb ${active ? 'active' : ''}`} onClick={onClick} aria-label={`Page ${n}`} aria-current={active ? 'page' : undefined}>

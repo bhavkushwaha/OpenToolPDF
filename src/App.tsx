@@ -4,6 +4,7 @@ import { useViewer } from './pdf/useViewer';
 import { printDocument } from './pdf/print';
 import { platform } from './platform';
 import { Toolbar } from './components/Toolbar';
+import { PrintPreview } from './components/PrintPreview';
 import { Sidebar } from './components/Sidebar';
 import { EmptyState, PasswordDialog, SearchBar, ShortcutsDialog, Toast } from './components/Panels';
 
@@ -48,8 +49,12 @@ export default function App() {
     if (b) await platform.saveFile(state.fileName || 'document.pdf', b);
   }, [api, state.fileName]);
 
+  // Desktop: the OS print dialog can't preview Electron windows, so show our
+  // own preview first. Browsers already have a print preview of their own.
+  const [printing, setPrinting] = useState(false);
   const print = useCallback(async () => {
     if (!state.doc) return;
+    if (platform.kind !== 'web') return setPrinting(true);
     setNotice('Preparing pages for printing…');
     try {
       await printDocument(state.doc, state.rotation);
@@ -105,7 +110,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
-      const typing = (e.target as HTMLElement)?.closest('input, textarea, [contenteditable]');
+      const typing = (e.target as Element | null)?.closest?.('input, textarea, [contenteditable]');
       const k = e.key.toLowerCase();
       if (mod && k === 'o') return e.preventDefault(), openPicker();
       if (e.key === 'F11') return e.preventDefault(), platform.toggleFullscreen();
@@ -213,6 +218,9 @@ export default function App() {
         </div>
       )}
       {state.password && <PasswordDialog key={String(state.password.incorrect)} req={state.password} />}
+      {printing && state.doc && (
+        <PrintPreview doc={state.doc} fileName={state.fileName} page={state.page} rotation={state.rotation} onClose={() => setPrinting(false)} />
+      )}
       {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
       {(state.error || notice) && (
         <Toast
