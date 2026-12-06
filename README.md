@@ -38,7 +38,9 @@ Everything runs on your device. Files are never uploaded anywhere.
 ## Install
 
 Download **OpenToolPDF-Setup-x.y.z.exe** from the [latest release](https://github.com/bhavkushwaha/OpenToolPDF/releases/latest) and run it.
-The app updates itself whenever a new version is released.
+It installs for your Windows account only, so it never needs admin rights, and it updates itself quietly whenever a new version is released.
+
+> Installed 0.2.2 or earlier "for all users" (in Program Files)? Uninstall it once from Windows Settings, then install the latest version. Updates stop asking for permission after that.
 
 > The installer isn't code signed yet, so Windows may show "Windows protected your PC". Click **More info → Run anyway**.
 
