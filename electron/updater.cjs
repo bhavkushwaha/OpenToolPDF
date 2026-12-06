@@ -41,7 +41,8 @@ function setupUpdates(getWindow) {
 
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   ipcMain.handle('check-updates', check);
-  ipcMain.handle('install-update', () => autoUpdater.quitAndInstall(false, true));
+  // Install silently (no installer window) and start the app again afterwards.
+  ipcMain.handle('install-update', () => autoUpdater.quitAndInstall(true, true));
 
   setTimeout(check, 5_000);
   setInterval(check, SIX_HOURS);
