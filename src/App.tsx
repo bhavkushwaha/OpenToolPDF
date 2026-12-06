@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FileUp } from 'lucide-react';
+import { FileUp, ScanText, X } from 'lucide-react';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { looksScanned } from './pdf/ocr';
 import { emptyViewerState, type Layout, type Restore, type ViewerApi, type ViewerState } from './pdf/useViewer';
 import { clearRecent, docKey, forgetFile, lastPosition, onRecentChange, openRecent, recentFiles, rememberFile, type RecentFile } from './lib/library';
 import { PropertiesDialog } from './components/Properties';
@@ -289,6 +291,24 @@ export default function App() {
     },
     [activeId, state.page, state.scaleValue],
   );
+  // Suggest text recognition when a document looks like a scan.
+  const [scanDoc, setScanDoc] = useState<PDFDocumentProxy | null>(null);
+  const dismissedScans = useRef(new WeakSet<PDFDocumentProxy>());
+  useEffect(() => {
+    const doc = state.doc;
+    setScanDoc(null);
+    if (!doc || dismissedScans.current.has(doc)) return;
+    let live = true;
+    looksScanned(doc).then((yes) => live && yes && setScanDoc(doc), () => {});
+    return () => {
+      live = false;
+    };
+  }, [state.doc]);
+  const dismissScan = useCallback(() => {
+    if (scanDoc) dismissedScans.current.add(scanDoc);
+    setScanDoc(null);
+  }, [scanDoc]);
+
   const picturesToPdf = useCallback(async () => {
     const picked = await platform.pickImages();
     if (picked.length) setPictures(picked);
@@ -480,6 +500,24 @@ export default function App() {
           className="stage"
           onClick={(e) => presenting && !(e.target as Element).closest('a, button') && api.next()}
         >
+          {scanDoc && scanDoc === state.doc && !presenting && !annotating && !search && !tools && (
+            <div className="scan-hint" role="status">
+              <ScanText size={18} />
+              <span>This looks like a scanned document. Make its text searchable?</span>
+              <button
+                className="btn primary sm"
+                onClick={() => {
+                  dismissScan();
+                  openTools('ocr');
+                }}
+              >
+                Recognise text
+              </button>
+              <button className="icon-btn sm" onClick={dismissScan} aria-label="Dismiss">
+                <X size={15} />
+              </button>
+            </div>
+          )}
           {annotating && has && <AnnotateBar key={activeId} api={api} state={state} onClose={toggleAnnotate} />}
           {search && has && (
             <SearchBar

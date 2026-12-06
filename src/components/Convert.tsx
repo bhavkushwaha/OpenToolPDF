@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   ArrowDown,
@@ -12,6 +12,7 @@ import {
   LockKeyholeOpen,
   PanelTop,
   Plus,
+  ScanText,
   Trash2,
   Wand2,
   X,
@@ -30,8 +31,9 @@ import {
   type ImageFormat,
   type ImagePageSize,
 } from '../pdf/convert';
+import { makeSearchable, pagesWithoutText, type OcrJob, type OcrProgress } from '../pdf/ocr';
 
-export type ToolId = 'compress' | 'watermark' | 'numbers' | 'header' | 'images' | 'protect' | 'unlock';
+export type ToolId = 'ocr' | 'compress' | 'watermark' | 'numbers' | 'header' | 'images' | 'protect' | 'unlock';
 
 interface ToolsProps {
   doc: PDFDocumentProxy;
@@ -96,12 +98,6 @@ export function ToolsDialog({ doc, fileName, page, getBytes, password, initial =
   useEffect(() => {
     getBytes().then((b) => setSize(b?.byteLength ?? null), () => {});
   }, [getBytes]);
-
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [busy, onClose]);
 
   const run = async (label: string, job: (src: { data: Uint8Array; password?: string }) => Promise<void>) => {
     setBusy(label);
@@ -189,6 +185,56 @@ export function ToolsDialog({ doc, fileName, page, getBytes, password, initial =
       if (ok) onClose();
     });
 
+  /* ------------------------------------------------------------------- OCR */
+  const [blank, setBlank] = useState<number[] | null>(null);
+  const [ocrPages, setOcrPages] = useState<'blank' | 'all'>('blank');
+  const [ocr, setOcr] = useState<OcrProgress | null>(null);
+  const ocrJob = useRef<OcrJob | null>(null);
+  useEffect(() => {
+    if (tool !== 'ocr' || blank) return;
+    let live = true;
+    pagesWithoutText(doc).then((p) => live && setBlank(p), () => live && setBlank([]));
+    return () => {
+      live = false;
+    };
+  }, [tool, blank, doc]);
+  useEffect(() => () => ocrJob.current?.stop?.(), []);
+  const doOcr = async () => {
+    const list = ocrPages === 'all' || !blank?.length ? Array.from({ length: doc.numPages }, (_, i) => i + 1) : blank;
+    const job: OcrJob = { cancelled: false };
+    ocrJob.current = job;
+    setError(null);
+    setOcr({ index: 0, total: list.length, page: list[0], progress: 0, stage: 'loading' });
+    try {
+      const data = await getBytes();
+      if (!data) throw new Error('The document is not ready yet.');
+      const { bytes, words } = await makeSearchable(doc, { data, password }, list, setOcr, job);
+      if (job.cancelled) return;
+      if (!words) throw new Error('No text was found on these pages. Very faint or handwritten scans may not be readable.');
+      onApply(bytes, `Text found on ${list.length === 1 ? '1 page' : `${list.length} pages`}. You can search and select it now. Save a copy to keep it.`);
+    } catch (e) {
+      if (!job.cancelled) setError(/fetch|load|network|import/i.test((e as Error).message)
+        ? 'The text recognition engine could not be loaded. Connect to the internet once so the web app can download it, then try again.'
+        : (e as Error).message || 'Something went wrong.');
+    } finally {
+      ocrJob.current = null;
+      setOcr(null);
+    }
+  };
+  // Escape and clicking outside close the window, except while it's working.
+  const working = !!busy || !!ocr;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !working && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [working, onClose]);
+
+  const cancelOcr = () => {
+    ocrJob.current?.stop?.();
+    if (ocrJob.current) ocrJob.current.cancelled = true;
+    setOcr(null);
+  };
+
   /* -------------------------------------------------------------- password */
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -209,6 +255,7 @@ export function ToolsDialog({ doc, fileName, page, getBytes, password, initial =
     });
 
   const tools: [ToolId, string, ReactNode][] = [
+    ['ocr', 'Make searchable', <ScanText size={16} />],
     ['compress', 'Compress', <Gauge size={16} />],
     ['watermark', 'Watermark', <Droplets size={16} />],
     ['numbers', 'Page numbers', <Hash size={16} />],
@@ -219,7 +266,7 @@ export function ToolsDialog({ doc, fileName, page, getBytes, password, initial =
   const current = tool === 'unlock' && !locked ? 'protect' : tool === 'protect' && locked ? 'unlock' : tool;
 
   return (
-    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && !working && onClose()}>
       <div className="modal tools" role="dialog" aria-label="Convert and optimise">
         <nav className="tools-nav">
           <div className="tools-title">
@@ -233,7 +280,7 @@ export function ToolsDialog({ doc, fileName, page, getBytes, password, initial =
                 setTool(id);
                 setError(null);
               }}
-              disabled={!!busy}
+              disabled={!!busy || !!ocr}
             >
               {icon}
               {label}
@@ -241,9 +288,62 @@ export function ToolsDialog({ doc, fileName, page, getBytes, password, initial =
           ))}
         </nav>
         <section className="tools-body">
-          <button className="icon-btn sm tools-close" onClick={onClose} aria-label="Close" disabled={!!busy}>
+          <button className="icon-btn sm tools-close" onClick={onClose} aria-label="Close" disabled={!!busy || !!ocr}>
             <X size={16} />
           </button>
+
+          {current === 'ocr' && (
+            <>
+              <h2>Make searchable</h2>
+              <p className="muted">
+                Scanned pages are pictures of text, so you can't search or copy them. Text recognition (OCR) reads the words and adds them
+                invisibly over the scan. The pages look the same.
+              </p>
+              <Field label="Pages">
+                <Choice<'blank' | 'all'>
+                  value={blank && blank.length === 0 ? 'all' : ocrPages}
+                  onChange={setOcrPages}
+                  options={[
+                    ['blank', blank ? `Pages without text (${blank.length})` : 'Pages without text…'],
+                    ['all', `All ${doc.numPages} pages`],
+                  ]}
+                />
+              </Field>
+              <Field label="Language">
+                <select value="eng" disabled>
+                  <option value="eng">English</option>
+                </select>
+              </Field>
+              <p className="tool-hint">
+                {blank && blank.length === 0
+                  ? 'Every page already has text. Reading them again adds a second copy of the text.'
+                  : 'Runs on this device, about 5 to 15 seconds a page. Nothing is uploaded.'}
+              </p>
+              {ocr ? (
+                <div className="ocr-progress">
+                  <div className="ocr-status">
+                    {ocr.stage === 'loading'
+                      ? 'Starting the text recogniser…'
+                      : `Reading page ${ocr.page} (${ocr.index} of ${ocr.total})… ${Math.round(ocr.progress * 100)}%`}
+                  </div>
+                  <div className="ocr-bar">
+                    <span style={{ width: `${ocr.total ? ((ocr.index - 1 + ocr.progress) / ocr.total) * 100 : 0}%` }} />
+                  </div>
+                  <div className="modal-actions">
+                    <button className="btn ghost" onClick={cancelOcr}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="modal-actions">
+                  <button className="btn primary" onClick={doOcr} disabled={!!busy || !blank}>
+                    Recognise text
+                  </button>
+                </div>
+              )}
+            </>
+          )}
 
           {current === 'compress' && (
             <>

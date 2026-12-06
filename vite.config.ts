@@ -6,9 +6,9 @@ import { join, relative, sep } from 'node:path';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
-// PDF.js data files that only some documents need: cached when first used
-// instead of being downloaded up front by every visitor.
-const ON_DEMAND = /^pdfjs\/(cmaps|standard_fonts|iccs|wasm)\//;
+// PDF.js data files that only some documents need, and the text recognition
+// engine (OCR): cached when first used instead of downloaded by every visitor.
+const ON_DEMAND = /^(pdfjs\/(cmaps|standard_fonts|iccs|wasm)|ocr)\//;
 
 function listFiles(dir: string, root = dir): string[] {
   return readdirSync(dir).flatMap((name) => {

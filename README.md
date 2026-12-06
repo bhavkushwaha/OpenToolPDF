@@ -28,6 +28,7 @@ Everything runs on your device. Files are never uploaded anywhere.
 - **Organise pages**: drag pages to reorder, rotate, delete, insert blank pages or pages from other PDFs, extract a selection, or split a file into parts
 - **Merge PDFs** into one, choosing the page order first
 - **Convert & optimise**: compress a PDF (lossless, or by shrinking large pictures while text stays sharp), add a watermark, page numbers, or a header and footer, save pages as PNG or JPEG pictures, and add or remove a password (AES-256)
+- **Searchable scans**: text recognition (OCR) reads scanned pages and adds the words invisibly over them, so you can search, select and copy text. It runs on your device (English for now); OpenToolPDF offers it when you open a scan
 - **Pictures to PDF**: turn photos, scans or screenshots into one PDF, on A4, Letter or pages that fit each picture
 - **Smooth reading**: continuous scrolling, lazy rendering, crisp text at any zoom (10% to 2500%)
 - **Thumbnails and outline** sidebar to jump around long documents
@@ -95,12 +96,13 @@ src/                  React + TypeScript UI (shared by every platform)
   components/         toolbar, sidebar, search, dialogs, welcome screen
 electron/             desktop shell: window, native open/save dialogs, "Open with"
 pwa/                  service worker for the installable web app (offline, updates, share target)
-public/               icon, sample PDF, PDF.js runtime assets
+public/               icon, sample PDF, PDF.js and text recognition runtime assets
 scripts/              asset copy, sample PDF generator, screenshot helper
 docs/                 screenshots and the Android plan
 ```
 
 - **Rendering**: [Mozilla PDF.js](https://mozilla.github.io/pdf.js/), the engine inside Firefox.
+- **Text recognition**: [Tesseract](https://github.com/tesseract-ocr/tesseract) through [tesseract.js](https://github.com/naptha/tesseract.js) (WebAssembly). The engine and English data ship with the desktop app; the web app downloads them the first time they're used, then keeps them for offline use.
 - **Editing and conversions**: [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (the maintained fork with encryption support), loaded only when a page tool is used.
 - **UI**: React 19, Vite, TypeScript, [Lucide](https://lucide.dev) icons. No UI framework, just one stylesheet with design tokens in `src/styles.css`.
 - **Desktop**: Electron. The UI is served from a private `app://` scheme so it behaves exactly like the web build.
@@ -120,7 +122,7 @@ so adding a platform means implementing one small interface.
 - [x] Highlights, text notes, drawing and images saved into the PDF
 - [x] Merge, split and reorder pages
 - [x] Convert and optimise: compress, watermark, page numbers, headers and footers, pictures to and from PDF, passwords
-- [ ] Scanned PDFs made searchable with offline text recognition (OCR)
+- [x] Scanned PDFs made searchable with offline text recognition (OCR)
 - [ ] Polish, plus macOS and Linux releases
 - [ ] 1.0: stable release
 - [ ] Later: form filling and signatures, editable text from scans

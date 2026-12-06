@@ -2414,3 +2414,56 @@ kbd {
     gap: 0;
   }
 }
+.ocr-progress {
+  margin-top: 4px;
+}
+.ocr-status {
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.ocr-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.ocr-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-grad);
+  transition: width 0.3s var(--ease);
+}
+.tool-field select:disabled {
+  opacity: 1;
+  color: var(--text);
+}
+
+/* "This looks like a scan" suggestion */
+.scan-hint {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+  animation: pop-center 0.25s var(--ease);
+}
+.scan-hint svg {
+  color: var(--accent);
+  flex: none;
+}
+.scan-hint span {
+  min-width: 0;
+}
