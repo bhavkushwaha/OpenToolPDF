@@ -24,6 +24,7 @@ Everything runs on your device. Files are never uploaded anywhere.
 - **Page layouts**: continuous scroll, single page, two pages side by side, or book layout with the cover on its own
 - **Presentation mode** (<kbd>F5</kbd>): full screen, one page at a time, arrow keys or click to advance
 - **Document properties**: title, author, dates, PDF version and page size
+- **Annotate** (<kbd>E</kbd>): highlight text, add text boxes, draw freehand and place images, in any colour; undo and redo; saved into the PDF with "Save a copy"
 - **Smooth reading**: continuous scrolling, lazy rendering, crisp text at any zoom (10% to 2500%)
 - **Thumbnails and outline** sidebar to jump around long documents
 - **Find in document** with live highlighting, match case and whole word options
@@ -111,7 +112,8 @@ so adding a platform means implementing one small interface.
 - [x] Installable web app (PWA) for phones and desktops
 - [ ] Android app (Capacitor)
 - [x] Recent files, reopen at the last page, page layouts, presentation mode
-- [ ] Highlights, notes and form filling
+- [x] Highlights, text notes, drawing and images saved into the PDF
+- [ ] Form filling and signatures
 - [ ] Merge, split and reorder pages
 
 ## Hosting the web app

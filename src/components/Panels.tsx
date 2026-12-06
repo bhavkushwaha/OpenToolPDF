@@ -203,6 +203,8 @@ const SHORTCUTS: [string, string[]][] = [
   ['Rotate', ['R']],
   ['Full screen', ['F11']],
   ['Presentation mode', ['F5']],
+  ['Annotate', ['E']],
+  ['Undo / redo an annotation', ['Ctrl', 'Z / Y']],
   ['Show shortcuts', ['?']],
   // Browsers keep these keys for their own tabs, so only the desktop app has them.
   ...(platform.kind === 'desktop'

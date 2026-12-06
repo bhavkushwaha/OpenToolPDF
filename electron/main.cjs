@@ -76,6 +76,19 @@ function createWindow() {
       if (/^https?:|^mailto:/.test(url)) shell.openExternal(url);
     }
   });
+  // The page asks to stay open when it has unsaved annotations.
+  win.webContents.on('will-prevent-unload', (e) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'warning',
+      buttons: ['Close without saving', 'Keep editing'],
+      defaultId: 1,
+      cancelId: 1,
+      title: 'Unsaved annotations',
+      message: 'Some documents have annotations that are not saved yet.',
+      detail: 'Use "Save a copy" to keep them.',
+    });
+    if (choice === 0) e.preventDefault();
+  });
   win.on('closed', () => {
     win = null;
     pageLoaded = false;
@@ -104,7 +117,9 @@ ipcMain.handle('save-file', async (_e, name, data) => {
     defaultPath: name,
     filters: [{ name: 'PDF documents', extensions: ['pdf'] }],
   });
-  if (!r.canceled && r.filePath) await fs.writeFile(r.filePath, Buffer.from(data));
+  if (r.canceled || !r.filePath) return false;
+  await fs.writeFile(r.filePath, Buffer.from(data));
+  return true;
 });
 
 ipcMain.handle('toggle-fullscreen', () => win && win.setFullScreen(!win.isFullScreen()));

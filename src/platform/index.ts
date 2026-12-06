@@ -35,7 +35,7 @@ export interface Platform {
   /** Show a native "open" dialog. Returns no files if the user cancelled. */
   pickFiles(): Promise<OpenedFile[]>;
   /** Save a copy of the document. */
-  saveFile(name: string, data: Uint8Array): Promise<void>;
+  saveFile(name: string, data: Uint8Array): Promise<boolean>;
   /** Files handed to the app by the OS (double-click, "Open with", share sheet). */
   onExternalFile(cb: (file: OpenedFile) => void): () => void;
   /** Read a file again by its path (desktop only). */
@@ -47,7 +47,7 @@ export interface Platform {
 interface DesktopBridge {
   pickFiles(): Promise<OpenedFile[]>;
   readFile(path: string): Promise<OpenedFile>;
-  saveFile(name: string, data: Uint8Array): Promise<void>;
+  saveFile(name: string, data: Uint8Array): Promise<boolean>;
   onOpenFile(cb: (f: OpenedFile) => void): () => void;
   toggleFullscreen(): Promise<void>;
   appInfo(): Promise<{ version: string; canUpdate: boolean }>;
@@ -88,6 +88,7 @@ const web: Platform = {
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return true;
   },
   onExternalFile(cb) {
     // PWA file handling (installed web app opened via "Open with").

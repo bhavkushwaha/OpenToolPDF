@@ -20,6 +20,23 @@ const LAYOUTS: Record<Layout, { scroll: number; spread: number }> = {
   book: { scroll: 0, spread: 2 },
 };
 
+/** PDF.js AnnotationEditorType values for the tools we offer. */
+export const Tool = { none: 0, text: 3, highlight: 9, image: 13, draw: 15 } as const;
+export type ToolMode = (typeof Tool)[keyof typeof Tool];
+
+/** PDF.js AnnotationEditorParamsType values. */
+export const ToolParam = {
+  textSize: 11,
+  textColor: 12,
+  drawColor: 21,
+  drawThickness: 22,
+  drawOpacity: 23,
+  highlightColor: 31,
+  highlightThickness: 32,
+} as const;
+
+export const HIGHLIGHT_COLORS = 'yellow=#FFFF98,green=#53FFBC,blue=#80EBFF,pink=#FFCBE6,red=#FF4F5F';
+
 /** Where to put the reader when a document opens. */
 export interface Restore {
   page: number;
@@ -46,6 +63,13 @@ export interface ViewerState {
   matches: { current: number; total: number };
   findPending: boolean;
   layout: Layout;
+  /** Active annotation tool (Tool.none when just reading). */
+  tool: ToolMode;
+  canUndo: boolean;
+  canRedo: boolean;
+  hasSelection: boolean;
+  /** Annotations or form changes not saved to a file yet. */
+  modified: boolean;
 }
 
 const initial: ViewerState = {
@@ -63,6 +87,11 @@ const initial: ViewerState = {
   matches: { current: 0, total: 0 },
   findPending: false,
   layout: 'continuous',
+  tool: 0,
+  canUndo: false,
+  canRedo: false,
+  hasSelection: false,
+  modified: false,
 };
 
 /**
@@ -99,6 +128,9 @@ export function useViewer() {
       linkService: link,
       findController: find,
       imageResourcesPath: assetUrl('images'),
+      // Turns on PDF.js's annotation editors (highlight, text, drawing, images).
+      annotationEditorMode: 0,
+      annotationEditorHighlightColors: HIGHLIGHT_COLORS,
     });
     link.setViewer(viewer);
 
@@ -113,6 +145,10 @@ export function useViewer() {
       patch({ scale: e.scale, scaleValue: e.presetValue ?? String(e.scale) }),
     );
     bus.on('rotationchanging', (e: { pagesRotation: number }) => patch({ rotation: e.pagesRotation }));
+    bus.on('annotationeditormodechanged', (e: { mode: number }) => patch({ tool: (e.mode > 0 ? e.mode : 0) as ToolMode }));
+    bus.on('editingstateschanged', (e: { details: { hasSomethingToUndo?: boolean; hasSomethingToRedo?: boolean; hasSelectedEditor?: boolean } }) =>
+      patch({ canUndo: !!e.details.hasSomethingToUndo, canRedo: !!e.details.hasSomethingToRedo, hasSelection: !!e.details.hasSelectedEditor }),
+    );
     bus.on('updatefindmatchescount', (e: { matchesCount: { current: number; total: number } }) =>
       patch({ matches: e.matchesCount }),
     );
@@ -166,6 +202,10 @@ export function useViewer() {
         task.current = loading;
         bytes.current = data;
         restore.current = at ?? null;
+        // Typed as null in PDF.js, but these are the hooks its own viewer uses.
+        const storage = doc.annotationStorage as unknown as { onSetModified: () => void; onResetModified: () => void };
+        storage.onSetModified = () => patch({ modified: true });
+        storage.onResetModified = () => patch({ modified: false });
         p.viewer.setDocument(doc);
         p.link.setDocument(doc, null);
         p.find.setDocument(doc);
@@ -177,6 +217,11 @@ export function useViewer() {
           rotation: 0,
           loading: false,
           matches: { current: 0, total: 0 },
+          tool: 0,
+          canUndo: false,
+          canRedo: false,
+          hasSelection: false,
+          modified: false,
         });
         old?.destroy();
       } catch (err) {
@@ -267,6 +312,27 @@ export function useViewer() {
       parts.current?.link.goToDestination(dest as string);
     },
     bytes: () => bytes.current,
+    /** The document as a file, including annotations and filled-in forms. */
+    async fileBytes(): Promise<Uint8Array | null> {
+      const doc = parts.current?.viewer.pdfDocument;
+      if (!doc) return bytes.current;
+      if (doc.annotationStorage.size === 0) return bytes.current;
+      return doc.saveDocument();
+    },
+    /** Call after the file was written, to clear the "unsaved changes" mark. */
+    markSaved() {
+      parts.current?.viewer.pdfDocument?.annotationStorage.resetModified();
+    },
+    setTool(mode: ToolMode) {
+      const v = parts.current?.viewer;
+      if (v?.pdfDocument) v.annotationEditorMode = { mode };
+    },
+    setToolParam(type: number, value: string | number | boolean) {
+      parts.current?.bus.dispatch('switchannotationeditorparams', { source: null, type, value });
+    },
+    editAction(name: 'undo' | 'redo' | 'delete' | 'selectAll') {
+      parts.current?.bus.dispatch('editingaction', { source: null, name });
+    },
     dismissError: () => patch({ error: null }),
   };
 
