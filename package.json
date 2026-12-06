@@ -1,7 +1,7 @@
 {
   "name": "opentoolpdf",
   "productName": "OpenToolPDF",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "A fast, modern, open source PDF viewer for web and desktop (Android coming soon).",
   "license": "MIT",
   "author": "OpenToolPDF contributors",
@@ -61,9 +61,10 @@
       "artifactName": "OpenToolPDF-Setup-${version}.${ext}"
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "OpenToolPDF"
