@@ -1,0 +1,119 @@
+// OpenToolPDF desktop shell (Electron). The UI is the same web build that
+// runs in the browser; this file only adds native file dialogs, OS "Open
+// with" support and a frameless-feeling window.
+const { app, BrowserWindow, dialog, ipcMain, shell, nativeTheme, protocol } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+
+const { registerScheme, serveBundle } = require('./bundle.cjs');
+
+registerScheme();
+
+const isPdf = (p) => typeof p === 'string' && /\.pdf$/i.test(p);
+let win = null;
+let pending = []; // files to open once the renderer is ready
+
+async function readPdf(file) {
+  const data = await fs.readFile(file);
+  return { name: path.basename(file), data: new Uint8Array(data) };
+}
+
+async function sendFile(file) {
+  if (!win || win.webContents.isLoading()) return void pending.push(file);
+  try {
+    win.webContents.send('open-file', await readPdf(file));
+  } catch (e) {
+    dialog.showErrorBox('OpenToolPDF', `Could not open ${file}\n${e.message}`);
+  }
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 420,
+    minHeight: 480,
+    title: 'OpenToolPDF',
+    icon: path.join(__dirname, '..', 'public', 'icon.png'),
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e1014' : '#f5f3f0',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  win.removeMenu();
+  win.once('ready-to-show', () => win.show());
+
+  const devUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devUrl) win.loadURL(devUrl);
+  else win.loadURL('app://bundle/index.html');
+
+  win.webContents.on('did-finish-load', () => {
+    const files = pending;
+    pending = [];
+    files.forEach(sendFile);
+  });
+
+  // Links inside PDFs open in the default browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:|^mailto:/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url !== win.webContents.getURL()) {
+      e.preventDefault();
+      if (/^https?:|^mailto:/.test(url)) shell.openExternal(url);
+    }
+  });
+  win.on('closed', () => (win = null));
+}
+
+ipcMain.handle('pick-file', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Open PDF',
+    properties: ['openFile'],
+    filters: [{ name: 'PDF documents', extensions: ['pdf'] }],
+  });
+  if (r.canceled || !r.filePaths[0]) return null;
+  return readPdf(r.filePaths[0]);
+});
+
+ipcMain.handle('save-file', async (_e, name, data) => {
+  const r = await dialog.showSaveDialog(win, {
+    title: 'Save a copy',
+    defaultPath: name,
+    filters: [{ name: 'PDF documents', extensions: ['pdf'] }],
+  });
+  if (!r.canceled && r.filePath) await fs.writeFile(r.filePath, Buffer.from(data));
+});
+
+ipcMain.handle('toggle-fullscreen', () => win && win.setFullScreen(!win.isFullScreen()));
+
+// Single instance: a second "Open with" hands its file to the running window.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', (_e, argv) => {
+    argv.filter(isPdf).forEach(sendFile);
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  });
+  app.on('open-file', (e, file) => {
+    // macOS
+    e.preventDefault();
+    sendFile(file);
+  });
+  app.whenReady().then(() => {
+    serveBundle();
+    pending.push(...process.argv.slice(1).filter(isPdf));
+    createWindow();
+    app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
+  });
+  app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());
+}
