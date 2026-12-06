@@ -33,7 +33,21 @@ jobs:
 
       - run: npm ci
 
-      - name: Build and publish
-        run: npm run release
+      - name: Build the installer
+        run: npm run dist
+
+      # Create the release in one step with every file attached. Letting
+      # electron-builder upload files in parallel can create duplicate
+      # releases for the same tag, which breaks automatic updates.
+      - name: Publish the GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DIR="release/${GITHUB_REF_NAME}"
+          gh release create "${GITHUB_REF_NAME}" \
+            "$DIR/OpenToolPDF-Setup-${GITHUB_REF_NAME}.exe" \
+            "$DIR/OpenToolPDF-Setup-${GITHUB_REF_NAME}.exe.blockmap" \
+            "$DIR/latest.yml" \
+            --title "OpenToolPDF ${GITHUB_REF_NAME}" \
+            --generate-notes
