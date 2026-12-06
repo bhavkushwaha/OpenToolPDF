@@ -1,4 +1,4 @@
-// Dev helper, run with Electron: renders public/icon.png from icon.svg and,
+// Dev helper, run with Electron: renders the app icons from public/*.svg and,
 // with --shots, captures README screenshots of the desktop app into docs/.
 //   npx electron scripts/capture.cjs [--shots]
 const { app, BrowserWindow } = require('electron');
@@ -10,15 +10,26 @@ const { registerScheme, serveBundle } = require('../electron/bundle.cjs');
 registerScheme();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function icon() {
-  const svg = fs.readFileSync(path.join(root, 'public', 'icon.svg'), 'utf8');
-  const w = new BrowserWindow({ width: 512, height: 512, show: false, frame: false, transparent: true, webPreferences: { offscreen: true } });
+// Renders an SVG from public/ to PNG files of the given sizes.
+async function render(w, svgName, outputs) {
+  const svg = fs.readFileSync(path.join(root, 'public', svgName), 'utf8');
   await w.loadURL('data:text/html,' + encodeURIComponent(`<html><body style="margin:0;background:transparent">${svg.replace('<svg ', '<svg width="512" height="512" ')}</body></html>`));
   await wait(300);
   const img = await w.webContents.capturePage({ x: 0, y: 0, width: 512, height: 512 });
-  fs.writeFileSync(path.join(root, 'public', 'icon.png'), img.resize({ width: 512, height: 512 }).toPNG());
+  for (const [file, size] of outputs) {
+    fs.mkdirSync(path.dirname(path.join(root, 'public', file)), { recursive: true });
+    fs.writeFileSync(path.join(root, 'public', file), img.resize({ width: size, height: size, quality: 'best' }).toPNG());
+    console.log(`${file} written`);
+  }
+}
+
+async function icon() {
+  const w = new BrowserWindow({ width: 512, height: 512, show: false, frame: false, transparent: true, webPreferences: { offscreen: true } });
+  // Desktop window icon, plus the web app (PWA) icons.
+  await render(w, 'icon.svg', [['icon.png', 512], ['icons/icon-192.png', 192], ['icons/icon-512.png', 512]]);
+  // Android adaptive icons and iOS home screen icons need a full-bleed square.
+  await render(w, 'icon-maskable.svg', [['icons/maskable-512.png', 512], ['icons/maskable-192.png', 192], ['icons/apple-touch-icon.png', 180]]);
   w.hide(); // destroying it trips an Electron bug on the next window's custom-protocol load
-  console.log('icon.png written');
 }
 
 async function shots() {
@@ -49,7 +60,7 @@ async function shots() {
   };
 
   await w.loadURL('app://bundle/index.html');
-  console.log('desktop bridge present:', await js('typeof window.openToolDesktop?.pickFile'));
+  console.log('desktop bridge present:', await js('typeof window.openToolDesktop?.pickFiles'));
   for (const t of ['dark', 'light']) {
     await theme(t);
     await snap(`welcome-${t}.png`);

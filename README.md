@@ -19,6 +19,7 @@ Everything runs on your device. Files are never uploaded anywhere.
 
 ## Features
 
+- **Tabs**: open several PDFs at once and switch between them; each keeps its own page and zoom
 - **Smooth reading**: continuous scrolling, lazy rendering, crisp text at any zoom (10% to 2500%)
 - **Thumbnails and outline** sidebar to jump around long documents
 - **Find in document** with live highlighting, match case and whole word options
@@ -27,7 +28,8 @@ Everything runs on your device. Files are never uploaded anywhere.
 - **Light and dark themes**, plus **night pages** that soften the page colours for reading in the dark
 - **Selectable text and working links** (internal links jump, external links open in your browser)
 - **Password protected PDFs**
-- **Drag and drop** anywhere, **Ctrl + O**, or "Open with" from your file manager (desktop)
+- **Drag and drop** one or more files anywhere, **Ctrl + O**, or "Open with" from your file manager
+- **Installable web app**: add it to your phone's home screen or your desktop, works offline, and accepts PDFs shared from other apps on Android
 - **Keyboard first**: press <kbd>?</kbd> for every shortcut
 - **Responsive** layout that already works on phones and tablets
 
@@ -39,6 +41,16 @@ Everything runs on your device. Files are never uploaded anywhere.
 
 Download **OpenToolPDF-Setup-x.y.z.exe** from the [latest release](https://github.com/bhavkushwaha/OpenToolPDF/releases/latest) and run it.
 It installs for your Windows account only, so it never needs admin rights, and it updates itself quietly whenever a new version is released.
+
+### Web app and phones
+
+Open the web app in your browser and install it:
+
+- **Android (Chrome)**: menu ⋮ → **Install app** (or **Add to Home screen**). Afterwards you can share a PDF from any app to OpenToolPDF.
+- **iPhone / iPad (Safari)**: Share button → **Add to Home Screen**.
+- **Desktop (Chrome / Edge)**: the install icon at the right of the address bar.
+
+The installed web app works offline and updates itself when a new version is deployed.
 
 > Installed 0.2.2 or earlier "for all users" (in Program Files)? Uninstall it once from Windows Settings, then install the latest version. Updates stop asking for permission after that.
 
@@ -58,6 +70,7 @@ npm run desktop:dev  # desktop app with live reload
 
 ```bash
 npm run build        # production web build in dist/ (host it on any static server)
+npm run preview      # serve that build at http://localhost:4173 (offline mode and install work here)
 npm run desktop      # build and launch the desktop app
 npm run dist         # Windows installer in release/ (not published)
 ```
@@ -72,6 +85,7 @@ src/                  React + TypeScript UI (shared by every platform)
   platform/           the only place that knows which platform we run on
   components/         toolbar, sidebar, search, dialogs, welcome screen
 electron/             desktop shell: window, native open/save dialogs, "Open with"
+pwa/                  service worker for the installable web app (offline, updates, share target)
 public/               icon, sample PDF, PDF.js runtime assets
 scripts/              asset copy, sample PDF generator, screenshot helper
 docs/                 screenshots and the Android plan
@@ -89,11 +103,17 @@ so adding a platform means implementing one small interface.
 
 - [x] Web and desktop viewer
 - [x] Windows installer with automatic updates
+- [x] Tabs for several documents
+- [x] Installable web app (PWA) for phones and desktops
 - [ ] Android app (Capacitor)
 - [ ] Recent files
 - [ ] Two page (book) layout
 - [ ] Highlights, notes and form filling
 - [ ] Merge, split and reorder pages
+
+## Hosting the web app
+
+Run `npm run build` and serve the `dist/` folder from any static host. It must be served over HTTPS, which installing and offline mode need.
 
 ## Releases
 

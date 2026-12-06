@@ -5,6 +5,8 @@
  * so the same React code runs on the web, on desktop and (later) on Android.
  * To add a platform, implement `Platform` and pick it in `detect()`.
  */
+import { setupPwa, takeSharedFiles } from './pwa';
+
 export interface OpenedFile {
   name: string;
   data: Uint8Array;
@@ -28,8 +30,8 @@ export interface Updates {
 
 export interface Platform {
   kind: 'web' | 'desktop' | 'mobile';
-  /** Show a native "open" dialog. Returns null if the user cancelled. */
-  pickFile(): Promise<OpenedFile | null>;
+  /** Show a native "open" dialog. Returns no files if the user cancelled. */
+  pickFiles(): Promise<OpenedFile[]>;
   /** Save a copy of the document. */
   saveFile(name: string, data: Uint8Array): Promise<void>;
   /** Files handed to the app by the OS (double-click, "Open with", share sheet). */
@@ -39,7 +41,7 @@ export interface Platform {
 }
 
 interface DesktopBridge {
-  pickFile(): Promise<{ name: string; data: Uint8Array } | null>;
+  pickFiles(): Promise<{ name: string; data: Uint8Array }[]>;
   saveFile(name: string, data: Uint8Array): Promise<void>;
   onOpenFile(cb: (f: { name: string; data: Uint8Array }) => void): () => void;
   toggleFullscreen(): Promise<void>;
@@ -55,23 +57,24 @@ declare global {
   }
 }
 
-function pickWithInput(): Promise<OpenedFile | null> {
+function pickWithInput(): Promise<OpenedFile[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
+    input.multiple = true;
     input.accept = 'application/pdf,.pdf';
     input.onchange = async () => {
-      const f = input.files?.[0];
-      resolve(f ? { name: f.name, data: new Uint8Array(await f.arrayBuffer()) } : null);
+      const files = [...(input.files ?? [])];
+      resolve(await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
     };
-    input.oncancel = () => resolve(null);
+    input.oncancel = () => resolve([]);
     input.click();
   });
 }
 
 const web: Platform = {
   kind: 'web',
-  pickFile: pickWithInput,
+  pickFiles: pickWithInput,
   async saveFile(name, data) {
     const blob = new Blob([data as BlobPart], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
@@ -90,6 +93,8 @@ const web: Platform = {
         cb({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
       }
     });
+    // Installed app on Android: PDFs shared to it with "Share".
+    takeSharedFiles().then((files) => files.forEach(cb));
     return () => {};
   },
   async toggleFullscreen() {
@@ -101,7 +106,7 @@ const web: Platform = {
 function desktop(bridge: DesktopBridge): Platform {
   return {
     kind: 'desktop',
-    pickFile: () => bridge.pickFile(),
+    pickFiles: () => bridge.pickFiles(),
     saveFile: (n, d) => bridge.saveFile(n, d),
     onExternalFile: (cb) => bridge.onOpenFile(cb),
     toggleFullscreen: () => bridge.toggleFullscreen(),
@@ -117,7 +122,7 @@ function desktop(bridge: DesktopBridge): Platform {
 function detect(): Platform {
   if (window.openToolDesktop) return desktop(window.openToolDesktop);
   // Android (Capacitor) will plug in here, see docs/ANDROID.md.
-  return web;
+  return { ...web, updates: setupPwa() };
 }
 
 export const platform = detect();

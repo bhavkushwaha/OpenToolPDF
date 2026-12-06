@@ -61,6 +61,8 @@ export function useViewer() {
   } | null>(null);
   const bytes = useRef<Uint8Array | null>(null);
   const task = useRef<{ destroy(): Promise<void> } | null>(null);
+  // Bumped by close(), so an open() that finishes afterwards is discarded.
+  const generation = useRef(0);
   const [state, setState] = useState<ViewerState>(initial);
   const patch = useCallback((p: Partial<ViewerState>) => setState((s) => ({ ...s, ...p })), []);
 
@@ -100,6 +102,7 @@ export function useViewer() {
 
   const open = useCallback(
     async (name: string, data: Uint8Array) => {
+      const gen = generation.current;
       patch({ loading: true, progress: 0, error: null });
       try {
         const { pdfjs } = await loadEngine();
@@ -132,6 +135,10 @@ export function useViewer() {
         loading.onProgress = ({ loaded, total }: { loaded: number; total: number }) =>
           total && patch({ progress: loaded / total });
         const doc = await loading.promise;
+        if (gen !== generation.current) {
+          loading.destroy();
+          return;
+        }
         const old = task.current;
         task.current = loading;
         bytes.current = data;
@@ -148,7 +155,6 @@ export function useViewer() {
           matches: { current: 0, total: 0 },
         });
         old?.destroy();
-        document.title = `${name} · OpenToolPDF`;
       } catch (err) {
         const e = err as Error;
         if (e?.name === 'AbortException' || /destroyed|cancel/i.test(e?.message ?? '')) {
@@ -165,6 +171,7 @@ export function useViewer() {
   );
 
   const close = useCallback(() => {
+    generation.current++;
     const p = parts.current;
     if (p) {
       p.viewer.setDocument(null as unknown as PDFDocumentProxy);
@@ -173,7 +180,6 @@ export function useViewer() {
     task.current?.destroy();
     task.current = null;
     bytes.current = null;
-    document.title = 'OpenToolPDF';
     setState(initial);
   }, []);
 
@@ -235,4 +241,5 @@ export function useViewer() {
   return { state, containerRef, viewerDivRef, open, close, api };
 }
 
+export { initial as emptyViewerState };
 export type ViewerApi = ReturnType<typeof useViewer>['api'];
