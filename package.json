@@ -110,7 +110,7 @@
       "category": "Office",
       "artifactName": "OpenToolPDF-${version}-linux-${arch}.${ext}",
       "executableName": "opentoolpdf",
-      "maintainer": "OpenToolPDF contributors <75977991+bhavkushwaha@users.noreply.github.com>",
+      "maintainer": "OpenToolPDF contributors <bhavkushwaha@gmail.com>",
       "synopsis": "Fast, private PDF viewer",
       "description": "A fast, private and good looking PDF viewer. Read, annotate, organise, convert and make scans searchable, all on your device."
     },
