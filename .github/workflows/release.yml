@@ -1,7 +1,9 @@
-# Builds OpenToolPDF for Windows, macOS and Linux and publishes one GitHub
-# Release with every file. Installed copies read that release to update:
-# Windows and the Linux AppImage update themselves, macOS and the .deb
-# offer a download link.
+# Builds OpenToolPDF and publishes one GitHub Release with every file.
+# Every version gets the Windows installer. Major versions (1.0.0, 2.0.0,
+# ...) also get the macOS and Linux apps. Installed copies read the releases
+# to update: Windows and the Linux AppImage update themselves, macOS and the
+# .deb offer a download link, and macOS and Linux only look at releases that
+# have their own files.
 #
 # To release: merge the version PR into main, then push a tag with the
 # version number from package.json, e.g. `git tag 1.0.0 && git push origin 1.0.0`.
@@ -15,27 +17,29 @@ permissions:
   contents: write
 
 jobs:
+  # Which platforms this tag builds: Windows always, macOS and Linux only
+  # for major versions.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - id: p
+        run: |
+          WIN='{"os":"windows-latest","script":"dist"}'
+          MAC='{"os":"macos-latest","script":"dist:mac"}'
+          LINUX='{"os":"ubuntu-latest","script":"dist:linux"}'
+          if [[ "${GITHUB_REF_NAME}" =~ ^[0-9]+\.0\.0$ ]]; then
+            echo "matrix={\"include\":[$WIN,$MAC,$LINUX]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":[$WIN]}" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: plan
     strategy:
       fail-fast: true
-      matrix:
-        include:
-          - os: windows-latest
-            script: dist
-            files: |
-              release/*/OpenToolPDF-Setup-*.exe
-              release/*/OpenToolPDF-Setup-*.exe.blockmap
-              release/*/latest.yml
-          - os: macos-latest
-            script: dist:mac
-            files: |
-              release/*/OpenToolPDF-*-mac-*.dmg
-          - os: ubuntu-latest
-            script: dist:linux
-            files: |
-              release/*/OpenToolPDF-*-linux-*.AppImage
-              release/*/OpenToolPDF-*-linux-*.deb
-              release/*/latest-linux.yml
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -61,15 +65,23 @@ jobs:
           # No Apple certificate: the Mac app gets an ad-hoc signature instead.
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
+      # Each system only produces its own files; the other patterns match nothing.
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.os }}
-          path: ${{ matrix.files }}
+          path: |
+            release/*/OpenToolPDF-Setup-*.exe
+            release/*/OpenToolPDF-Setup-*.exe.blockmap
+            release/*/latest.yml
+            release/*/OpenToolPDF-*-mac-*.dmg
+            release/*/OpenToolPDF-*-linux-*.AppImage
+            release/*/OpenToolPDF-*-linux-*.deb
+            release/*/latest-linux.yml
           if-no-files-found: error
 
   # Create the release in one step with every file attached. Letting
-  # electron-builder upload files in parallel can create duplicate releases
-  # for the same tag, which breaks automatic updates.
+  # electron-builder upload files itself can create duplicate releases for
+  # the same tag, which breaks automatic updates.
   publish:
     needs: build
     runs-on: ubuntu-latest
