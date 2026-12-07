@@ -372,6 +372,7 @@ Press <kbd>?</kbd> at any time to see this list in the app. On a Mac, use <kbd>â
 
 - **Windows app and Linux AppImage**: check for a new version when they start and every few hours, download it in the background, and install it the next time you restart the app. A small card offers **Restart now** when an update is ready. You can also choose **More â†’ Check for updates**.
 - **macOS app and Linux .deb**: check the same way and show a card with a **Download** button that opens the new release. Install it over the old version; your recent files and settings stay.
+- **macOS and Linux get new versions with each major release** (1.0, 2.0, ...). Releases in between are for Windows and the web, so the macOS and Linux apps don't offer them.
 - **Web app**: updates itself the next time you open it after a new version is published.
 
 ## Getting started
