@@ -1,3 +1,4 @@
+import { useDialog } from '../lib/useDialog';
 import { useEffect, useState } from 'react';
 import { FileText, X } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -37,6 +38,7 @@ function pageSize(wPt: number, hPt: number) {
 
 /** Title, author, dates, page size and other details of the open document. */
 export function PropertiesDialog({ doc, fileName, fileSize, onClose }: Props) {
+  const dialog = useDialog<HTMLDivElement>();
   const [rows, setRows] = useState<[string, string][] | null>(null);
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export function PropertiesDialog({ doc, fileName, fileSize, onClose }: Props) {
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal wide" role="dialog" aria-label="Document properties">
+      <div ref={dialog} className="modal wide" role="dialog" aria-modal="true" tabIndex={-1} aria-label="Document properties">
         <div className="modal-head">
           <h2>
             <FileText size={18} /> Document properties

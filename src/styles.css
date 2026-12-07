@@ -606,6 +606,8 @@ kbd {
   inset: 0;
   overflow: auto;
   outline: none;
+  /* Two-finger pinch zooms the document (handled in DocumentView), not the page. */
+  touch-action: pan-x pan-y;
 }
 .viewer-container.inactive {
   /* Kept laid out (not display: none) so each tab keeps its scroll position. */
@@ -927,6 +929,12 @@ kbd {
   margin: 16px 0 40px;
   color: var(--faint);
   font-size: 13px;
+}
+/* Phones and tablets without a keyboard: no shortcut hint. */
+@media (hover: none) and (pointer: coarse) {
+  .keys-hint {
+    display: none;
+  }
 }
 .features {
   list-style: none;
@@ -2395,15 +2403,20 @@ kbd {
 @media (max-width: 640px) {
   .modal.tools {
     flex-direction: column;
-    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    min-height: 0;
   }
   .tools-nav {
     width: auto;
     flex-direction: row;
     overflow-x: auto;
+    scrollbar-width: none;
     padding: 10px;
     border-right: 0;
     border-bottom: 1px solid var(--border);
+  }
+  .tools-nav::-webkit-scrollbar {
+    display: none;
   }
   .tools-title {
     display: none;

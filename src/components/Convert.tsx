@@ -1,3 +1,4 @@
+import { useDialog } from '../lib/useDialog';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
@@ -89,6 +90,8 @@ const CORNERS: [Corner, string][] = [
  * headers and footers, export pages as pictures, add or remove a password.
  */
 export function ToolsDialog({ doc, fileName, page, getBytes, password, initial = 'compress', onApply, onClose }: ToolsProps) {
+  const dialog = useDialog<HTMLDivElement>();
+  const nav = useRef<HTMLElement>(null);
   const [tool, setTool] = useState<ToolId>(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -264,11 +267,15 @@ export function ToolsDialog({ doc, fileName, page, getBytes, password, initial =
     locked ? ['unlock', 'Remove password', <LockKeyholeOpen size={16} />] : ['protect', 'Add a password', <LockKeyhole size={16} />],
   ];
   const current = tool === 'unlock' && !locked ? 'protect' : tool === 'protect' && locked ? 'unlock' : tool;
+  // Phones show the tools as a scrolling row: keep the chosen one in view.
+  useEffect(() => {
+    nav.current?.querySelector('.tools-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [current]);
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && !working && onClose()}>
-      <div className="modal tools" role="dialog" aria-label="Convert and optimise">
-        <nav className="tools-nav">
+      <div ref={dialog} className="modal tools" role="dialog" aria-modal="true" tabIndex={-1} aria-label="Convert and optimise">
+        <nav className="tools-nav" ref={nav}>
           <div className="tools-title">
             <Wand2 size={16} /> Convert &amp; optimise
           </div>
@@ -644,6 +651,7 @@ interface ImagesProps {
 
 /** Turns pictures (photos, scans, screenshots) into one PDF. */
 export function ImagesToPdfDialog({ images: first, onCreate, onClose }: ImagesProps) {
+  const dialog = useDialog<HTMLDivElement>();
   const [images, setImages] = useState(first);
   const [size, setSize] = useState<ImagePageSize>('a4');
   const [margin, setMargin] = useState(0);
@@ -684,7 +692,7 @@ export function ImagesToPdfDialog({ images: first, onCreate, onClose }: ImagesPr
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="modal wide" role="dialog" aria-label="Pictures to PDF">
+      <div ref={dialog} className="modal wide" role="dialog" aria-modal="true" tabIndex={-1} aria-label="Pictures to PDF">
         <div className="modal-head">
           <h2>
             <Images size={18} /> Pictures to PDF

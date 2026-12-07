@@ -16,3 +16,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # End-to-end tests: open, search, text recognition, compress, passwords.
+      - run: npx playwright install --with-deps chromium
+      - run: npm test

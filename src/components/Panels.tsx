@@ -1,3 +1,4 @@
+import { useDialog } from '../lib/useDialog';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Clock, FileText, FolderOpen, Lock, ShieldCheck, Sparkles, X, Zap, Search } from 'lucide-react';
 import type { RecentFile } from '../lib/library';
@@ -99,7 +100,9 @@ export function EmptyState({ onOpen, onSample, recent, onOpenRecent, onForget, o
           </button>
         </div>
         <p className="hint">
-          or press <kbd>Ctrl</kbd> + <kbd>O</kbd> ·{' '}
+          <span className="keys-hint">
+            or press <kbd>Ctrl</kbd> + <kbd>O</kbd> ·{' '}
+          </span>
           <button className="link-btn" onClick={onMerge}>
             Merge PDFs
           </button>{' '}
@@ -169,10 +172,16 @@ export function EmptyState({ onOpen, onSample, recent, onOpenRecent, onForget, o
 
 export function PasswordDialog({ req }: { req: PasswordRequest }) {
   const [pw, setPw] = useState('');
+  const dialog = useDialog<HTMLFormElement>();
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && req.cancel()}>
       <form
+        ref={dialog}
         className="modal"
+        role="dialog" aria-modal="true"
+        tabIndex={-1}
+        aria-label="Password required"
+        onKeyDown={(e) => e.key === 'Escape' && req.cancel()}
         onSubmit={(e) => {
           e.preventDefault();
           req.submit(pw);
@@ -225,6 +234,7 @@ const SHORTCUTS: [string, string[]][] = [
 ];
 
 export function ShortcutsDialog({ onClose }: { onClose(): void }) {
+  const dialog = useDialog<HTMLDivElement>();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -232,7 +242,7 @@ export function ShortcutsDialog({ onClose }: { onClose(): void }) {
   }, [onClose]);
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal wide" role="dialog" aria-label="Keyboard shortcuts">
+      <div ref={dialog} className="modal wide" role="dialog" aria-modal="true" tabIndex={-1} aria-label="Keyboard shortcuts">
         <div className="modal-head">
           <h2>Keyboard shortcuts</h2>
           <button className="icon-btn sm" onClick={onClose} aria-label="Close">

@@ -1,3 +1,4 @@
+import { useDialog } from '../lib/useDialog';
 import { useEffect, useMemo, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { Check, Printer, X } from 'lucide-react';
@@ -20,6 +21,7 @@ interface Props {
  * pick exactly which pages to print.
  */
 export function PrintPreview({ doc, fileName, page, rotation, onClose }: Props) {
+  const dialog = useDialog<HTMLDivElement>();
   const total = doc.numPages;
   const [mode, setMode] = useState<Mode>('all');
   const [rangeText, setRangeText] = useState(`1-${total}`);
@@ -66,7 +68,7 @@ export function PrintPreview({ doc, fileName, page, rotation, onClose }: Props) 
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="modal print-modal" role="dialog" aria-label="Print preview">
+      <div ref={dialog} className="modal print-modal" role="dialog" aria-modal="true" tabIndex={-1} aria-label="Print preview">
         <div className="print-pages" data-print-scroll>
           {Array.from({ length: total }, (_, i) => (
             <PreviewPage key={i} doc={doc} n={i + 1} ratio={ratio} rotation={rotation} on={selectedSet.has(i + 1)} onToggle={() => toggle(i + 1)} />

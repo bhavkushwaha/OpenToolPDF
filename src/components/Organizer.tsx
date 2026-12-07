@@ -1,3 +1,4 @@
+import { useDialog } from '../lib/useDialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
@@ -59,6 +60,7 @@ const baseName = (n: string) => n.replace(/\.pdf$/i, '');
  * pages or pages from other PDFs, extract a selection, or split the file.
  */
 export function Organizer({ files, title, applyLabel, onApply, onClose }: Props) {
+  const dialog = useDialog<HTMLDivElement>();
   const [sources, setSources] = useState<Source[]>([]);
   const [items, setItems] = useState<PageItem[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -248,7 +250,7 @@ export function Organizer({ files, title, applyLabel, onApply, onClose }: Props)
     });
 
   return (
-    <div className="organizer" role="dialog" aria-label={title}>
+    <div ref={dialog} className="organizer" role="dialog" aria-modal="true" tabIndex={-1} aria-label={title}>
       <header className="org-head">
         <div className="org-title">
           <LayoutGrid size={18} />

@@ -291,6 +291,10 @@ export function useViewer() {
     zoomIn: (origin?: [number, number]) => parts.current?.viewer.increaseScale({ origin }),
     zoomOut: (origin?: [number, number]) => parts.current?.viewer.decreaseScale({ origin }),
     zoomSteps: (steps: number, origin?: [number, number]) => parts.current?.viewer.updateScale({ steps, origin }),
+    /** Zoom by a factor around a point; pages are redrawn sharp once it settles. */
+    zoomBy: (factor: number, origin?: [number, number]) =>
+      parts.current?.viewer.updateScale({ scaleFactor: factor, origin, drawingDelay: 400 }),
+    scale: () => parts.current?.viewer.currentScale ?? 1,
     setScale(value: string) {
       const v = parts.current?.viewer;
       if (v?.pdfDocument) v.currentScaleValue = value;
