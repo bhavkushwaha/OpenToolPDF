@@ -19,3 +19,34 @@ jobs:
       # End-to-end tests: open, search, text recognition, compress, passwords.
       - run: npx playwright install --with-deps chromium
       - run: npm test
+
+  # Check the macOS and Linux apps still package. The files are kept for a
+  # week under the run's Artifacts, so a pull request can be tried before release.
+  package:
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            script: dist:mac
+            files: release/*/*.dmg
+          - os: ubuntu-latest
+            script: dist:linux
+            files: |
+              release/*/*.AppImage
+              release/*/*.deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ${{ matrix.script }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}-packages
+          path: ${{ matrix.files }}
+          retention-days: 7

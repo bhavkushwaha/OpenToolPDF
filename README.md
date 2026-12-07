@@ -5,7 +5,7 @@
 <h1 align="center">OpenToolPDF</h1>
 
 <p align="center">
-  A fast, private and good looking PDF viewer for the web and the desktop.<br/>
+  A fast, private and good looking PDF viewer for the web, Windows, macOS and Linux.<br/>
   Free and open source.
 </p>
 
@@ -21,6 +21,10 @@ Everything runs on your device. Files are never uploaded anywhere.
 
 - [Features at a glance](#features-at-a-glance)
 - [Install](#install)
+  - [Windows](#windows)
+  - [macOS](#macos)
+  - [Linux](#linux)
+  - [Web app and phones](#web-app-and-phones)
 - [User guide](#user-guide)
   - [Open documents](#open-documents)
   - [Move around a document](#move-around-a-document)
@@ -49,7 +53,7 @@ Everything runs on your device. Files are never uploaded anywhere.
 | **Convert & optimise** | Compress, watermark, page numbers, header and footer, save pages as pictures, add or remove a password |
 | **Scans** | Text recognition (OCR) makes scanned pages searchable and copyable, offline |
 | **Pictures to PDF** | Turn photos, scans and screenshots into one PDF |
-| **Everywhere** | Windows app with automatic updates, installable web app for phones and desktops, works offline, keyboard first |
+| **Everywhere** | Apps for Windows, macOS and Linux, an installable web app for phones and desktops, works offline, keyboard first |
 
 ## Install
 
@@ -61,6 +65,52 @@ It installs for your Windows account only, so it never needs admin rights, and i
 > The installer isn't code signed yet, so Windows may show "Windows protected your PC". Click **More info → Run anyway**.
 
 > Installed 0.2.2 or earlier "for all users" (in Program Files)? Uninstall it once from Windows Settings, then install the latest version. Updates stop asking for permission after that.
+
+### macOS
+
+1. Download the file for your Mac from the [latest release](https://github.com/bhavkushwaha/OpenToolPDF/releases/latest):
+   - **OpenToolPDF-x.y.z-mac-arm64.dmg** for Apple silicon (M1 and newer).
+   - **OpenToolPDF-x.y.z-mac-x64.dmg** for Intel Macs.
+
+   Not sure which you have? Apple menu → **About This Mac**: "Chip: Apple M…" means Apple silicon, "Processor: Intel" means Intel.
+2. Open the .dmg and drag **OpenToolPDF** into **Applications**.
+3. The first time only: the app isn't signed with an Apple developer certificate yet, so macOS blocks it.
+   - Open OpenToolPDF from Applications. When macOS says it can't verify the developer, click **Done** (or **Cancel**).
+   - Open **System Settings → Privacy & Security**, scroll down to the message about OpenToolPDF, and click **Open Anyway**. Confirm with your password or Touch ID.
+   - From then on it opens normally.
+
+   On macOS 14 and older you can instead right-click (or Control-click) the app in Applications, choose **Open**, then **Open** again.
+4. To make it your PDF app: right-click any PDF in Finder → **Get Info** → **Open with: OpenToolPDF** → **Change All…**.
+
+The Mac app checks for new versions and shows a **Download** button when one is out. Download the new .dmg and drag it into Applications again to replace the old version.
+
+### Linux
+
+Two packages are on the [latest release](https://github.com/bhavkushwaha/OpenToolPDF/releases/latest), both for 64-bit Intel and AMD PCs (x86_64):
+
+**Ubuntu, Debian, Linux Mint, Pop!_OS and other Debian-based systems: the .deb**
+
+1. Download **OpenToolPDF-x.y.z-linux-amd64.deb**.
+2. Double-click it to install with your software centre, or in a terminal:
+
+   ```bash
+   sudo apt install ./OpenToolPDF-*-linux-amd64.deb
+   ```
+3. Start **OpenToolPDF** from your apps menu, or run `opentoolpdf`. It is registered as a PDF viewer, so it appears under **Open With** for PDF files.
+
+The .deb checks for new versions and shows a **Download** button when one is out; install the new .deb the same way. To uninstall: `sudo apt remove opentoolpdf`.
+
+**Any other distribution: the AppImage**
+
+1. Download **OpenToolPDF-x.y.z-linux-x86_64.AppImage**.
+2. Make it executable: right-click → **Properties → Permissions → Allow executing file as program**, or in a terminal:
+
+   ```bash
+   chmod +x OpenToolPDF-*-linux-x86_64.AppImage
+   ```
+3. Double-click it, or run `./OpenToolPDF-*-linux-x86_64.AppImage`. No installation needed.
+
+The AppImage updates itself like the Windows app. If it doesn't start, install FUSE 2 (`sudo apt install libfuse2` on Ubuntu 22.04, `libfuse2t64` on 24.04), which AppImages need.
 
 ### Web app and phones
 
@@ -74,7 +124,7 @@ The installed web app works offline and updates itself when a new version is dep
 
 ## User guide
 
-Everything below works the same in the Windows app and the web app, unless a section says otherwise. Most actions are in the **More** menu (⋯, top right), and almost all of them have a keyboard shortcut.
+Everything below works the same in the desktop apps (Windows, macOS, Linux) and the web app, unless a section says otherwise. Most actions are in the **More** menu (⋯, top right), and almost all of them have a keyboard shortcut.
 
 <img src="docs/guide/menu.png" alt="The More menu" width="800" />
 
@@ -234,7 +284,7 @@ Watermarks, page numbers, headers and footers use a standard font that covers La
 1. Choose **PNG** (sharp, larger) or **JPEG** (smaller).
 2. Choose **All pages** or only the current page.
 3. Choose the quality: **Screen**, **Standard** or **Print**.
-4. Click **Save pictures**. In the Windows app you choose a folder; in the browser each picture downloads.
+4. Click **Save pictures**. In the desktop app you choose a folder; in the browser each picture downloads.
 
 #### Add or remove a password
 
@@ -261,7 +311,7 @@ A scanned page is a picture of text, so it can't be searched, selected or copied
 
 <img src="docs/guide/ocr-search.png" alt="Searching a recognised scan" width="800" />
 
-Everything runs on your device. The Windows app includes the recognition engine. The web app downloads it once (about 6 MB) the first time you use it and then works offline.
+Everything runs on your device. The desktop app includes the recognition engine. The web app downloads it once (about 6 MB) the first time you use it and then works offline.
 
 ### Pictures to PDF
 
@@ -276,7 +326,7 @@ Everything runs on your device. The Windows app includes the recognition engine.
 ### Save, print and document properties
 
 - **Save a copy**: **More → Save a copy** or <kbd>Ctrl</kbd> + <kbd>S</kbd>. Annotations and page changes are included. The original file is never overwritten.
-- **Print**: **More → Print** or <kbd>Ctrl</kbd> + <kbd>P</kbd>. The Windows app shows a preview where you choose the pages; the web app uses your browser's print window.
+- **Print**: **More → Print** or <kbd>Ctrl</kbd> + <kbd>P</kbd>. The desktop app shows a preview where you choose the pages; the web app uses your browser's print window.
 - **Document properties**: **More → Document properties** shows the title, author, dates, PDF version, page count and page size.
 
 <img src="docs/guide/properties.png" alt="Document properties" width="800" />
@@ -292,7 +342,7 @@ Everything runs on your device. The Windows app includes the recognition engine.
 
 ### Keyboard shortcuts
 
-Press <kbd>?</kbd> at any time to see this list in the app.
+Press <kbd>?</kbd> at any time to see this list in the app. On a Mac, use <kbd>⌘ Command</kbd> wherever this list says <kbd>Ctrl</kbd>.
 
 | Action | Shortcut |
 | --- | --- |
@@ -312,15 +362,16 @@ Press <kbd>?</kbd> at any time to see this list in the app.
 | Undo / redo an annotation | <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Ctrl</kbd> + <kbd>Y</kbd> |
 | Presentation mode | <kbd>F5</kbd> |
 | Full screen | <kbd>F11</kbd> |
-| Next / previous tab (Windows app) | <kbd>Ctrl</kbd> + <kbd>Tab</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> |
-| Close tab (Windows app) | <kbd>Ctrl</kbd> + <kbd>W</kbd> |
+| Next / previous tab (desktop app) | <kbd>Ctrl</kbd> + <kbd>Tab</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> |
+| Close tab (desktop app) | <kbd>Ctrl</kbd> + <kbd>W</kbd> |
 | Show shortcuts | <kbd>?</kbd> |
 
 <img src="docs/guide/shortcuts.png" alt="Keyboard shortcuts window" width="800" />
 
 ### Updates
 
-- **Windows app**: checks for a new version when it starts and every few hours, downloads it in the background, and installs it the next time you restart the app. A small card offers **Restart now** when an update is ready. You can also choose **More → Check for updates**.
+- **Windows app and Linux AppImage**: check for a new version when they start and every few hours, download it in the background, and install it the next time you restart the app. A small card offers **Restart now** when an update is ready. You can also choose **More → Check for updates**.
+- **macOS app and Linux .deb**: check the same way and show a card with a **Download** button that opens the new release. Install it over the old version; your recent files and settings stay.
 - **Web app**: updates itself the next time you open it after a new version is published.
 
 ## Getting started
@@ -340,6 +391,8 @@ npm run build        # production web build in dist/ (host it on any static serv
 npm run preview      # serve that build at http://localhost:4173 (offline mode and install work here)
 npm run desktop      # build and launch the desktop app
 npm run dist         # Windows installer in release/ (not published)
+npm run dist:mac     # macOS .dmg files (run on a Mac)
+npm run dist:linux   # Linux AppImage and .deb (run on Linux or WSL)
 ```
 
 ### Test
@@ -385,7 +438,7 @@ docs/                 user guide screenshots, release process and the Android pl
 - **Text recognition**: [Tesseract](https://github.com/tesseract-ocr/tesseract) through [tesseract.js](https://github.com/naptha/tesseract.js) (WebAssembly). The engine and English data ship with the desktop app; the web app downloads them the first time they're used, then keeps them for offline use.
 - **Editing and conversions**: [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (the maintained fork with encryption support), loaded only when a page tool is used.
 - **UI**: React 19, Vite, TypeScript, [Lucide](https://lucide.dev) icons. No UI framework, just one stylesheet with design tokens in `src/styles.css`.
-- **Desktop**: Electron. The UI is served from a private `app://` scheme so it behaves exactly like the web build.
+- **Desktop**: Electron, packaged with electron-builder for Windows (NSIS installer), macOS (.dmg) and Linux (AppImage and .deb). The UI is served from a private `app://` scheme so it behaves exactly like the web build.
 - **Android**: planned with Capacitor, reusing the same `dist/` build. See [docs/ANDROID.md](docs/ANDROID.md).
 
 The UI never calls Electron or Capacitor directly. It talks to `src/platform/index.ts`,
@@ -403,8 +456,8 @@ so adding a platform means implementing one small interface.
 - [x] Convert and optimise: compress, watermark, page numbers, headers and footers, pictures to and from PDF, passwords
 - [x] Scanned PDFs made searchable with offline text recognition (OCR)
 - [x] Polish: pinch to zoom on phones, keyboard-friendly dialogs, automatic tests
-- [ ] 1.0: stable release
-- [ ] Later: macOS and Linux releases, form filling and signatures, editable text from scans, Android app
+- [x] 1.0: stable release, with apps for Windows, macOS and Linux
+- [ ] Later: form filling and signatures, editable text from scans, Android app
 
 ## Hosting the web app
 

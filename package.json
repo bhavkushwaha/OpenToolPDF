@@ -1,8 +1,9 @@
 {
   "name": "opentoolpdf",
   "productName": "OpenToolPDF",
-  "version": "0.9.0",
-  "description": "A fast, modern, open source PDF viewer for web and desktop (Android coming soon).",
+  "desktopName": "opentoolpdf.desktop",
+  "version": "1.0.0",
+  "description": "A fast, modern, open source PDF viewer for the web, Windows, macOS and Linux.",
   "license": "MIT",
   "author": "OpenToolPDF contributors",
   "private": true,
@@ -18,7 +19,9 @@
     "desktop": "npm run build && electron .",
     "desktop:dev": "concurrently -k \"vite --port 5173 --strictPort\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "dist": "npm run build && electron-builder --win --publish never",
-    "test": "playwright test"
+    "test": "playwright test",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never"
   },
   "build": {
     "appId": "org.opentools.opentoolpdf",
@@ -37,7 +40,8 @@
       {
         "ext": "pdf",
         "name": "PDF Document",
-        "role": "Viewer"
+        "role": "Viewer",
+        "mimeType": "application/pdf"
       }
     ],
     "publish": [
@@ -72,22 +76,66 @@
     },
     "mac": {
       "target": [
-        "dmg"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
       "icon": "public/icon.png",
-      "category": "public.app-category.productivity"
+      "category": "public.app-category.productivity",
+      "artifactName": "OpenToolPDF-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
     },
     "linux": {
       "target": [
-        "AppImage"
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "public/icon.png",
-      "category": "Office"
+      "category": "Office",
+      "artifactName": "OpenToolPDF-${version}-linux-${arch}.${ext}",
+      "executableName": "opentoolpdf",
+      "maintainer": "OpenToolPDF contributors <bhavkushwaha@gmail.com>",
+      "synopsis": "Fast, private PDF viewer",
+      "description": "A fast, private and good looking PDF viewer. Read, annotate, organise, convert and make scans searchable, all on your device."
     },
     "electronLanguages": [
       "en-US"
     ],
-    "compression": "maximum"
+    "compression": "maximum",
+    "dmg": {
+      "title": "OpenToolPDF ${version}"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libgbm1",
+        "libasound2 | libasound2t64"
+      ]
+    }
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
@@ -111,5 +159,6 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "wait-on": "^9.5.1"
-  }
+  },
+  "homepage": "https://github.com/bhavkushwaha/OpenToolPDF"
 }
