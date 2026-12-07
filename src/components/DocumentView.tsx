@@ -92,8 +92,42 @@ export function DocumentView({ id, file, active, restore, layout, trackPosition,
       acc -= steps * 60;
       apiRef.current.zoomSteps(steps, [e.clientX, e.clientY]);
     };
+    // Touch screens: two-finger pinch zooms around the fingers.
+    let pinch: number | null = null;
+    const distance = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const middle = (t: TouchList): [number, number] => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+    const touchStart = (e: TouchEvent) => {
+      pinch = e.touches.length === 2 ? distance(e.touches) : null;
+    };
+    const touchMove = (e: TouchEvent) => {
+      if (pinch === null || e.touches.length !== 2) return;
+      e.preventDefault();
+      const d = distance(e.touches);
+      const factor = d / pinch;
+      // PDF.js rounds the scale to 0.01, so wait for a visible change.
+      if (Math.abs(apiRef.current.scale() * (factor - 1)) < 0.02) return;
+      apiRef.current.zoomBy(factor, middle(e.touches));
+      pinch = d;
+    };
+    const touchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = null;
+    };
+    // Safari zooms the whole page on its own gesture events; keep it on the document.
+    const gesture = (e: Event) => e.preventDefault();
     el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
+    el.addEventListener('touchstart', touchStart, { passive: true });
+    el.addEventListener('touchmove', touchMove, { passive: false });
+    el.addEventListener('touchend', touchEnd);
+    el.addEventListener('touchcancel', touchEnd);
+    el.addEventListener('gesturestart', gesture);
+    return () => {
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('touchstart', touchStart);
+      el.removeEventListener('touchmove', touchMove);
+      el.removeEventListener('touchend', touchEnd);
+      el.removeEventListener('touchcancel', touchEnd);
+      el.removeEventListener('gesturestart', gesture);
+    };
   }, [containerRef]);
 
   return (

@@ -30,7 +30,7 @@ Everything runs on your device. Files are never uploaded anywhere.
 - **Convert & optimise**: compress a PDF (lossless, or by shrinking large pictures while text stays sharp), add a watermark, page numbers, or a header and footer, save pages as PNG or JPEG pictures, and add or remove a password (AES-256)
 - **Searchable scans**: text recognition (OCR) reads scanned pages and adds the words invisibly over them, so you can search, select and copy text. It runs on your device (English for now); OpenToolPDF offers it when you open a scan
 - **Pictures to PDF**: turn photos, scans or screenshots into one PDF, on A4, Letter or pages that fit each picture
-- **Smooth reading**: continuous scrolling, lazy rendering, crisp text at any zoom (10% to 2500%)
+- **Smooth reading**: continuous scrolling, lazy rendering, crisp text at any zoom (10% to 2500%), pinch to zoom on touch screens
 - **Thumbnails and outline** sidebar to jump around long documents
 - **Find in document** with live highlighting, match case and whole word options
 - **Zoom presets**: fit to width, fit to page, automatic, or Ctrl + mouse wheel around the pointer
@@ -85,6 +85,18 @@ npm run desktop      # build and launch the desktop app
 npm run dist         # Windows installer in release/ (not published)
 ```
 
+### Test
+
+End-to-end tests open the production build in a browser and check the main flows: opening and searching, text recognition, compressing and passwords. They run on every pull request.
+
+```bash
+npm run build
+npx playwright install chromium   # once
+npm test
+```
+
+On Windows you can use the installed Edge instead of downloading a browser: `$env:PW_CHANNEL="msedge"; npm test`.
+
 ## How it is built
 
 One web code base, many shells:
@@ -97,6 +109,7 @@ src/                  React + TypeScript UI (shared by every platform)
 electron/             desktop shell: window, native open/save dialogs, "Open with"
 pwa/                  service worker for the installable web app (offline, updates, share target)
 public/               icon, sample PDF, PDF.js and text recognition runtime assets
+e2e/                  end-to-end tests (Playwright)
 scripts/              asset copy, sample PDF generator, screenshot helper
 docs/                 screenshots and the Android plan
 ```
@@ -117,15 +130,14 @@ so adding a platform means implementing one small interface.
 - [x] Windows installer with automatic updates
 - [x] Tabs for several documents
 - [x] Installable web app (PWA) for phones and desktops
-- [ ] Android app (Capacitor)
 - [x] Recent files, reopen at the last page, page layouts, presentation mode
 - [x] Highlights, text notes, drawing and images saved into the PDF
 - [x] Merge, split and reorder pages
 - [x] Convert and optimise: compress, watermark, page numbers, headers and footers, pictures to and from PDF, passwords
 - [x] Scanned PDFs made searchable with offline text recognition (OCR)
-- [ ] Polish, plus macOS and Linux releases
+- [x] Polish: pinch to zoom on phones, keyboard-friendly dialogs, automatic tests
 - [ ] 1.0: stable release
-- [ ] Later: form filling and signatures, editable text from scans
+- [ ] Later: macOS and Linux releases, form filling and signatures, editable text from scans, Android app
 
 ## Hosting the web app
 

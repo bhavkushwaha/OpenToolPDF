@@ -1,7 +1,7 @@
 {
   "name": "opentoolpdf",
   "productName": "OpenToolPDF",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "A fast, modern, open source PDF viewer for web and desktop (Android coming soon).",
   "license": "MIT",
   "author": "OpenToolPDF contributors",
@@ -17,7 +17,8 @@
     "sample": "node scripts/make-sample.mjs",
     "desktop": "npm run build && electron .",
     "desktop:dev": "concurrently -k \"vite --port 5173 --strictPort\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
-    "dist": "npm run build && electron-builder --win --publish never"
+    "dist": "npm run build && electron-builder --win --publish never",
+    "test": "playwright test"
   },
   "build": {
     "appId": "org.opentools.opentoolpdf",
@@ -93,6 +94,7 @@
   },
   "devDependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
+    "@playwright/test": "^1.65.2",
     "@tesseract.js-data/eng": "^1.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
