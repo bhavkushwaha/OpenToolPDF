@@ -1,7 +1,7 @@
 // OpenToolPDF desktop shell (Electron). The UI is the same web build that
 // runs in the browser; this file only adds native file dialogs, OS "Open
 // with" support and a frameless-feeling window.
-const { app, BrowserWindow, dialog, ipcMain, shell, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 
@@ -30,6 +30,20 @@ async function sendFile(file) {
   } catch (e) {
     dialog.showErrorBox('OpenToolPDF', `Could not open ${file}\n${e.message}`);
   }
+}
+
+// macOS always shows a menu bar. Keep the standard app, edit and window menus
+// (Cmd+Q, copy and paste, minimise) and leave everything else, Cmd+W and
+// Cmd+O included, to the app's own shortcuts. Windows and Linux have no menu.
+function macMenu() {
+  if (process.platform !== 'darwin') return;
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: 'appMenu' },
+      { role: 'editMenu' },
+      { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'front' }] },
+    ]),
+  );
 }
 
 function createWindow() {
@@ -184,6 +198,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.whenReady().then(() => {
     serveBundle();
+    macMenu();
     pending.push(...pdfArgs(process.argv));
     createWindow();
     setupUpdates(() => win);

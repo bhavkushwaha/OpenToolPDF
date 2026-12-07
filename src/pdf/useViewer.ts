@@ -116,6 +116,7 @@ export function useViewer() {
   // pages of the current document exist, so it is applied on "pagesinit".
   const layoutRef = useRef<Layout>('continuous');
   const pagesReady = useRef(false);
+  const pendingFind = useRef<Record<string, unknown> | null>(null);
   // The password the document was opened with, so page tools can open it too.
   const password = useRef<string | undefined>(undefined);
   const [state, setState] = useState<ViewerState>(initial);
@@ -149,6 +150,12 @@ export function useViewer() {
       restore.current = null;
       viewer.currentScaleValue = r?.scale || (window.innerWidth < 700 ? 'page-width' : 'auto');
       if (r && r.page > 1 && r.page <= viewer.pagesCount) viewer.currentPageNumber = r.page;
+      // A search typed while the pages were still being set up runs now. PDF.js
+      // reads the page count from the viewer, so an earlier search sees no pages
+      // and never finishes.
+      const query = pendingFind.current;
+      pendingFind.current = null;
+      if (query) bus.dispatch('find', query);
     });
     bus.on('pagechanging', (e: { pageNumber: number }) => patch({ page: e.pageNumber }));
     bus.on('scalechanging', (e: { scale: number; presetValue?: string }) =>
@@ -216,6 +223,7 @@ export function useViewer() {
         password.current = typed;
         restore.current = at ?? null;
         pagesReady.current = false;
+        pendingFind.current = null;
         // Typed as null in PDF.js, but these are the hooks its own viewer uses.
         const storage = doc.annotationStorage as unknown as { onSetModified: () => void; onResetModified: () => void };
         storage.onSetModified = () => patch({ modified: true });
@@ -315,7 +323,7 @@ export function useViewer() {
       if (v?.pdfDocument) v.pagesRotation = (v.pagesRotation + delta + 360) % 360;
     },
     find(query: string, opts: FindOptions, type: '' | 'again' = '', previous = false) {
-      parts.current?.bus.dispatch('find', {
+      const event = {
         source: null,
         type,
         query,
@@ -324,7 +332,9 @@ export function useViewer() {
         highlightAll: true,
         findPrevious: previous,
         matchDiacritics: false,
-      });
+      };
+      if (!pagesReady.current) pendingFind.current = { ...event, type: '' };
+      else parts.current?.bus.dispatch('find', event);
     },
     closeFind() {
       parts.current?.bus.dispatch('findbarclose', { source: null });

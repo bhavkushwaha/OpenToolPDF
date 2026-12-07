@@ -13,12 +13,12 @@ export function useUpdates() {
   useEffect(() => {
     if (!updates) return;
     return updates.onStatus((s) => {
-      // Background checks stay silent unless an update is ready to install.
-      if (s.state === 'ready' || manualRef.current) {
+      // Background checks stay silent unless there is something new.
+      if (s.state === 'ready' || s.state === 'available' || manualRef.current) {
         setStatus(s);
         setDismissed(false);
       }
-      if (s.state === 'latest' || s.state === 'error' || s.state === 'unsupported' || s.state === 'ready') {
+      if (s.state === 'latest' || s.state === 'error' || s.state === 'unsupported' || s.state === 'ready' || s.state === 'available') {
         manualRef.current = false;
         setManual(false);
       }
@@ -74,6 +74,20 @@ export function UpdateBanner({ u }: { u: ReturnType<typeof useUpdates> }) {
         </button>
         <button className="btn primary sm" onClick={u.install}>
           Restart now
+        </button>
+      </>
+    );
+  } else if (s.state === 'available') {
+    icon = <Sparkles size={18} />;
+    title = `Version ${s.version} is available`;
+    text = 'Download it from the releases page and install it over this version.';
+    actions = (
+      <>
+        <button className="btn ghost sm" onClick={u.dismiss}>
+          Later
+        </button>
+        <button className="btn primary sm" onClick={u.install}>
+          Download
         </button>
       </>
     );

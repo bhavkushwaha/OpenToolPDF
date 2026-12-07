@@ -1,8 +1,10 @@
-# Builds the Windows installer and publishes it as a GitHub Release.
-# Installed copies of OpenToolPDF read that release and update themselves.
+# Builds OpenToolPDF for Windows, macOS and Linux and publishes one GitHub
+# Release with every file. Installed copies read that release to update:
+# Windows and the Linux AppImage update themselves, macOS and the .deb
+# offer a download link.
 #
 # To release: merge the version PR into main, then push a tag with the
-# version number from package.json, e.g. `git tag 0.2.0 && git push origin 0.2.0`.
+# version number from package.json, e.g. `git tag 1.0.0 && git push origin 1.0.0`.
 name: Release
 
 on:
@@ -13,8 +15,28 @@ permissions:
   contents: write
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            script: dist
+            files: |
+              release/*/OpenToolPDF-Setup-*.exe
+              release/*/OpenToolPDF-Setup-*.exe.blockmap
+              release/*/latest.yml
+          - os: macos-latest
+            script: dist:mac
+            files: |
+              release/*/OpenToolPDF-*-mac-*.dmg
+          - os: ubuntu-latest
+            script: dist:linux
+            files: |
+              release/*/OpenToolPDF-*-linux-*.AppImage
+              release/*/OpenToolPDF-*-linux-*.deb
+              release/*/latest-linux.yml
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -33,21 +55,37 @@ jobs:
 
       - run: npm ci
 
-      - name: Build the installer
-        run: npm run dist
+      - name: Build the installers
+        run: npm run ${{ matrix.script }}
+        env:
+          # No Apple certificate: the Mac app gets an ad-hoc signature instead.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      # Create the release in one step with every file attached. Letting
-      # electron-builder upload files in parallel can create duplicate
-      # releases for the same tag, which breaks automatic updates.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  # Create the release in one step with every file attached. Letting
+  # electron-builder upload files in parallel can create duplicate releases
+  # for the same tag, which breaks automatic updates.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
       - name: Publish the GitHub Release
-        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          DIR="release/${GITHUB_REF_NAME}"
-          gh release create "${GITHUB_REF_NAME}" \
-            "$DIR/OpenToolPDF-Setup-${GITHUB_REF_NAME}.exe" \
-            "$DIR/OpenToolPDF-Setup-${GITHUB_REF_NAME}.exe.blockmap" \
-            "$DIR/latest.yml" \
+          ls -la assets
+          gh release create "${GITHUB_REF_NAME}" assets/* \
             --title "OpenToolPDF ${GITHUB_REF_NAME}" \
             --generate-notes

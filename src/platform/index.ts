@@ -18,6 +18,8 @@ export type UpdateStatus =
   | { state: 'checking' }
   | { state: 'downloading'; version?: string; percent?: number }
   | { state: 'ready'; version: string }
+  /** A newer version exists but this install can't update itself (macOS, Linux .deb). */
+  | { state: 'available'; version: string }
   | { state: 'latest'; version: string }
   | { state: 'error'; message: string }
   | { state: 'unsupported' };
